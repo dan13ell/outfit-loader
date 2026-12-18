@@ -2,7 +2,7 @@
 const HOSTED_ = /^https?:$/.test(location.protocol);
 const BASE = [
   {name:'RoProxy',    url:(s, p) => `https://${s}.roproxy.com${p}`, post:true},
-  {name:'AllOrigins', url:(s, p) => `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://${s}.roblox.com${p}`)}`, post:false}
+  {name:'AllOrigins', url:(s, p) => `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://${s}.roblox.com${p}`)}`, post:false, slow:true}
 ];
 const SELFP = HOSTED_ ? ((document.querySelector('meta[name=ol-proxy]') || {}).content || '') : '';
 function proxies(){
@@ -104,30 +104,39 @@ async function rb(sub, path, {method = 'GET', body, low = false, once = false, b
   return run;
 }
 async function rbRaw(sub, path, method, body, low, once, bg){
-  const px = proxies()[0], canBackup = method === 'GET' && px.name !== 'Custom proxy';
+  // Several routes lead to Roblox: this site's own Worker, then RoProxy straight from your browser,
+  // then the slow AllOrigins backup. A route that answers "too many requests" rests for a while
+  // for that Roblox service only, and the next route is used at once instead of waiting.
+  // Explore's background search never uses the site's Worker, so it can't slow anyone else down.
+  let list = proxies().filter(px => method === 'GET' || px.post);
+  if(bg && list.length > 1) list = list.filter(px => px.name !== 'This site');
   let lastErr;
-  for(let a = 0; a < (low ? 6 : 4); a++){
-    // when the main proxy is paused, urgent and background work both use the slower backup instead of waiting
-    const left = coolLeft(sub);
-    if(canBackup && left > 1200 && (!low || BK.act < 2)){
-      try{ return await viaBackup(sub, path); }catch(e){ if(e.status) throw e; lastErr = e; }
+  for(let a = 0; a < (low ? 7 : 6); a++){
+    let px = null, wait = Infinity;
+    for(const p of list){
+      if(p.slow && low && BK.act >= 2) continue;
+      const l = coolLeft(p.name + ':' + sub);
+      if(l <= 0){ px = p; break; }
+      wait = Math.min(wait, l);
     }
-    await gate(low, sub, bg);
+    if(!px){ if(once) break; await sleep(Math.min(wait === Infinity ? 600 : wait, 6000) + 20); continue; }
+    const key = px.name + ':' + sub;
+    if(px.slow){
+      try{ return await viaBackup(sub, path); }
+      catch(e){ if(e.status) throw e; lastErr = e; coolDown(key); continue; }
+    }
+    await gate(low, key, bg);
     let r;
     try{
       const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 9000);
       try{ r = await fetch(px.url(sub, path), {method, body, signal:ctl.signal}); } finally{ clearTimeout(tm); }
-    }catch(e){
-      ungate(low); lastErr = e;
-      if(canBackup){ try{ return await viaBackup(sub, path); }catch(e2){ if(e2.status) throw e2; lastErr = e2; } }
-      await sleep(400 * (a + 1)); continue;
-    }
+    }catch(e){ ungate(low); lastErr = e; coolDown(key); continue; }
     ungate(low);
-    if(r.status === 429){ lastErr = new Error('Roblox is busy right now (too many requests).'); coolDown(sub); if(once) break; continue; }
-    if(r.status >= 500){ lastErr = new Error('HTTP ' + r.status); await sleep(500 * 2 ** a); continue; }
+    if(r.status === 429){ lastErr = new Error('Roblox is busy right now (too many requests).'); coolDown(key); continue; }
+    if(r.status >= 500){ lastErr = new Error('HTTP ' + r.status); coolDown(key); continue; }
     const t = await r.text();
     if(!r.ok){ const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
-    GATE.back[sub] = Math.max(0, (GATE.back[sub] || 0) * .6 - 400);
+    GATE.back[key] = Math.max(0, (GATE.back[key] || 0) * .6 - 400);
     pstate(px.name, true);
     return J(t);
   }

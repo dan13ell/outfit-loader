@@ -6,7 +6,7 @@
 
 const SERVICES = new Set(['users', 'friends', 'avatar', 'thumbnails', 'catalog', 'economy', 'groups', 'games']);
 // how long an answer is kept, in seconds
-const KEEP = {catalog: 3600, economy: 3600, thumbnails: 1800, users: 600, friends: 600, groups: 900, games: 900, avatar: 120};
+const KEEP = {catalog: 3600, economy: 3600, thumbnails: 1800, users: 600, friends: 600, groups: 900, games: 900, avatar: 300};
 const MEM = new Map();
 
 const cors = {
@@ -39,7 +39,14 @@ async function roblox(request, url, ctx) {
   let cache = null;
   try { cache = caches.default; const c = await cache.match(target); if (c) return reply(await c.text(), 200, null, {'Cache-Control': `public, max-age=${keep}`, 'X-Cache': 'edge'}); } catch (e) { cache = null; }
 
-  const r = await fetch(target, {headers: {'Accept': 'application/json'}});
+  let r = await fetch(target, {headers: {'Accept': 'application/json'}});
+  // when Roblox says "too many requests" to Cloudflare, ask once more through RoProxy
+  if (r.status === 429) {
+    try {
+      const r2 = await fetch(target.replace('.roblox.com', '.roproxy.com'), {headers: {'Accept': 'application/json'}});
+      if (r2.ok) r = r2;
+    } catch (e) {}
+  }
   const body = await r.text();
   // thumbnails that are still being drawn are not kept
   if (r.ok && !body.includes('"Pending"')) {
