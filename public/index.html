@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-bg="soft">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outfit Loader – every saved Roblox outfit</title>
+<meta name="description" content="Type a Roblox username and see every outfit that account has saved: previews, items with prices, body colors, scales and code for Roblox Studio.">
+<meta name="theme-color" content="#0a0b0d">
+<meta name="ol-proxy" content="/r">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/topbar.css">
+<link rel="stylesheet" href="/css/page.css">
+<link rel="stylesheet" href="/css/profile.css">
+<link rel="stylesheet" href="/css/grid.css">
+<link rel="stylesheet" href="/css/panel.css">
+<link rel="stylesheet" href="/css/overlays.css">
+<link rel="stylesheet" href="/css/motion.css">
+<link rel="stylesheet" href="/css/palette.css">
+<link rel="stylesheet" href="/css/feed.css">
+<link rel="stylesheet" href="/css/social.css">
+<link rel="stylesheet" href="/css/shell.css">
+</head>
+<body>
+
+<div class="wall" id="wall"></div>
+
+<header class="top" id="top">
+ <div class="tin">
+  <div class="lgw"><a class="logo rp" href="#" id="home" aria-label="Outfit Loader home"><span class="lm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6.2a2 2 0 1 1 2.6 1.9c-.4.1-.6.5-.6.9v.8"/><path d="M12 9.8 3.2 15.6a1.2 1.2 0 0 0 .7 2.2h16.2a1.2 1.2 0 0 0 .7-2.2z"/></svg></span><span class="lt">Outfit Loader</span></a></div>
+  <div class="sbox" id="sbox">
+    <label class="sin"><input id="sq" placeholder="Search Roblox players" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Search Roblox players"><span data-ic="search"></span><button class="sclear" id="sclear" type="button" aria-label="Clear search" data-ic="close"></button></label>
+    <div class="sdrop" id="sdrop" role="listbox"></div>
+  </div>
+  <div class="acts2">
+    <button class="ib rp" id="themeBtn" aria-label="Switch light or dark mode" title="Light or dark mode"></button>
+    <button class="ib rp" id="favBtn" data-ic="bookmark" aria-label="Saved outfits" title="Saved outfits"><span class="bdg" id="favN"></span></button>
+    <button class="ib rp" id="menuBtn" data-pop data-ic="more" aria-label="Menu"></button>
+  </div>
+ </div>
+</header>
+<div class="netchip" id="net" role="status"><span class="spin sm"></span><span>Roblox is slow right now, retrying…</span></div>
+
+<div class="shell" id="shell">
+      <nav class="lrail" id="lrail" aria-label="Main">
+        <div class="lnav">
+          <button class="ln rp on" data-nav="home"><span data-ic="compass"></span>Explore</button>
+          <button class="ln rp" data-nav="favs"><span data-ic="bookmark"></span>Saved outfits<span class="lnc" id="lnFav"></span></button>
+          <button class="ln rp" data-nav="settings"><span data-ic="gear"></span>Settings</button>
+        </div>
+        <div class="lh"><span id="lrTitle">Recent players</span></div>
+        <div id="lRecent"></div>
+        <div class="lfoot">Unofficial fan-made tool, not affiliated with Roblox Corporation.</div>
+      </nav>
+<main class="page" id="page">
+  <section class="welcome" id="welcome">
+    <div class="soc">
+      <div class="cfeed">
+        <div class="card scard rv">
+          <h1>Find any player’s outfits <span class="emo" data-emo="1f440" aria-hidden="true"></span></h1>
+          <p>Type a username or display name, a user ID, or paste a link to a Roblox profile.</p>
+          <form class="sform" id="hForm" autocomplete="off"><label class="hin"><span data-ic="search"></span><input id="hq" placeholder="Username or profile link" spellcheck="false" autocapitalize="off" aria-label="Roblox username"></label><button class="btnp rp" type="submit">Search</button></form>
+          <div class="schips" id="peers"></div>
+        </div>
+        <div class="fbar rv">
+          <div class="seg2" id="ftabs" role="tablist"><span class="sind" id="sind"></span><button data-ftab="foryou" role="tab">For you</button><button data-ftab="top" role="tab">Most liked</button><button data-ftab="value" role="tab">Most expensive</button></div>
+          <button class="fmin rp" id="fMin" aria-label="Minimum outfit value"></button><button class="ib rp" id="feedShuffle" data-ic="dice" aria-label="Shuffle" title="Shuffle"></button>
+        </div>
+        <div class="fnote" id="fnote"></div>
+        <div class="pgrid" id="pfeed"></div>
+        <div class="fmore" id="fmore"></div>
+      </div>
+      <aside class="rrail">
+        <div class="card asec rv"><div class="ash"><h3>Most valuable items <span class="emo" data-emo="1f911" aria-hidden="true"></span></h3><span class="muted" id="trendN"></span></div><div id="trend"></div></div>
+        <div class="card asec rv"><h3>How it works <span class="emo" data-emo="1f913" aria-hidden="true"></span></h3>
+          <div class="arow"><div class="sn">1</div><div><b>Search a player</b><p>Username, display name, user ID or profile link.</p></div></div>
+          <div class="arow"><div class="sn">2</div><div><b>Browse their outfits</b><p>Every saved outfit, plus the ones that come with bundles.</p></div></div>
+          <div class="arow"><div class="sn">3</div><div><b>Open the details</b><p>Items with prices, body colors, scales and Studio code.</p></div></div>
+        </div>
+        <div class="card asec rv"><h3>Questions <span class="emo" data-emo="1f914" aria-hidden="true"></span></h3>
+          <div class="faq">
+            <details><summary>Is this an official Roblox tool?<span data-ic="chevD"></span></summary><div class="fa"><div class="fai">No. It’s an unofficial fan-made page and it only reads information that Roblox already shows publicly.</div></div></details>
+            <details><summary>How do likes work?<span data-ic="chevD"></span></summary><div class="fa"><div class="fai">Likes are shared by everyone who uses Outfit Loader. Tap the heart or double-click an outfit. They are counted on this page only, not on Roblox.</div></div></details>
+            <details><summary>Why are free avatars left out?<span data-ic="chevD"></span></summary><div class="fa"><div class="fai">Explore only shows outfits worth R$ 500 or more by default, so you see outfits people put real work into. Change the minimum with the price button above the feed. Searching a player still shows all of their outfits.</div></div></details>
+            <details><summary>Why is it sometimes slow?<span data-ic="chevD"></span></summary><div class="fa"><div class="fai">Roblox doesn’t let other websites read its data straight from the browser, so the page goes through a shared proxy that Roblox slows down when it gets busy. The page waits and switches to a backup on its own, and remembers what it already loaded. Your own free Cloudflare proxy in Settings makes it fast all the time.</div></div></details>
+            <details><summary>Can it see private or deleted outfits?<span data-ic="chevD"></span></summary><div class="fa"><div class="fai">No. You only see the outfits Roblox lists publicly for that account.</div></div></details>
+            <details><summary>Does it store anything about me?<span data-ic="chevD"></span></summary><div class="fa"><div class="fai">Saved outfits, recent searches, settings and a short-lived cache stay in this browser. Only your likes are sent, as anonymous counts.</div></div></details>
+          </div>
+        </div>
+        <div class="hfoot">Animated emoji: <a href="https://googlefonts.github.io/noto-emoji-animation/" target="_blank" rel="noopener">Noto by Google</a>, CC BY 4.0 · Likes counted with <a href="https://abacus.jasoncameron.dev" target="_blank" rel="noopener">Abacus</a><br><kbd>/</kbd> search · <kbd>←</kbd> <kbd>→</kbd> next outfit · <kbd>Esc</kbd> close</div>
+      </aside>
+    </div>
+  </section>  </section>
+
+<section class="card pcard hide" id="prof"></section>
+  <section class="extra hide" id="extra"></section>
+
+<div class="bar hide" id="bar">
+    <nav class="seg" id="tabs" role="tablist"><i class="tind" id="tind"></i><button class="tab rp on" data-tab="saved" role="tab">Saved<span id="nSaved"></span></button><button class="tab rp" data-tab="bundles" role="tab">From bundles<span id="nBundles"></span></button></nav>
+    <label class="fbox"><span data-ic="search"></span><input id="fq" placeholder="Filter outfits by name" aria-label="Filter outfits by name" autocomplete="off" spellcheck="false"><button class="ib rp hide" id="fqClear" type="button" data-ic="close" aria-label="Clear filter"></button></label>
+    <div class="tools"><button class="ib rp" id="cSort" data-pop data-ic="sort" aria-label="Sort outfits" title="Sort"></button><button class="ib rp" id="cRand" data-ic="dice" aria-label="Random outfit" title="Random outfit"></button><button class="ib rp" id="cView" aria-label="Switch layout" title="Switch layout"></button><button class="ib rp" id="cCol" data-ic="image" aria-label="Save collage as PNG" title="Save collage as PNG"></button></div>
+  </div>
+  <div id="feed" class="hide"></div>
+</main>
+</div>
+<nav class="bnav" id="bnav" aria-label="Main">
+  <button class="bn rp" data-nav="home"><span data-ic="compass"></span>Explore</button>
+  <button class="bn rp" data-nav="search"><span data-ic="search"></span>Search</button>
+  <button class="bn rp" data-nav="favs"><span data-ic="bookmark"></span>Saved</button>
+  <button class="bn rp" data-nav="settings"><span data-ic="gear"></span>Settings</button>
+</nav>
+<button class="fab rp" id="fab" data-ic="chevU" aria-label="Back to top"></button>
+
+<div class="scrim" id="scrim"></div>
+<aside class="info" id="info" aria-label="Details">
+  <div class="ihead"><button class="ib rp" id="iClose" data-ic="close" aria-label="Close"></button><div class="ititle" id="iTitle"></div><div class="inav" id="iNav"><button class="ib rp" id="iPrev" data-ic="chevL" aria-label="Previous outfit"></button><button class="ib rp" id="iNext" data-ic="chevR" aria-label="Next outfit"></button></div></div>
+  <div class="iscroll" id="iScroll"></div>
+</aside>
+
+<div class="pop" id="pop" role="menu"></div>
+<div class="viewer" id="viewer" aria-hidden="true">
+  <div class="vbg" id="vbg"></div>
+  <div class="vtop"><div class="vinfo"><b id="vName"></b><span id="vSub"></span></div><button class="ib rp" id="vInfo" data-ic="info" aria-label="Outfit details"></button><button class="ib rp" id="vDl" data-ic="dl" aria-label="Download"></button><button class="ib rp" id="vClose" data-ic="close" aria-label="Close"></button></div>
+  <button class="vnav vprev" id="vPrev" data-ic="chevL" aria-label="Previous"></button>
+  <button class="vnav vnext" id="vNext" data-ic="chevR" aria-label="Next"></button>
+  <div class="vbox" id="vBox"><img id="vImg" alt=""></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="text/plain" id="workerSrc">export default {
+  async fetch(req) {
+    const cors = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type"
+    };
+    if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+    const url = new URL(req.url);
+    const [, sub, ...rest] = url.pathname.split("/");
+    if (!/^[a-z]+$/.test(sub)) return new Response("Bad subdomain", { status: 400, headers: cors });
+    const target = "https://" + sub + ".roblox.com/" + rest.join("/") + url.search;
+    const res = await fetch(target, {
+      method: req.method,
+      headers: { "Content-Type": "application/json" },
+      body: req.method === "POST" ? await req.text() : undefined
+    });
+    const h = new Headers(res.headers);
+    for (const [k, v] of Object.entries(cors)) h.set(k, v);
+    return new Response(res.body, { status: res.status, headers: h });
+  }
+};</script>
+
+<script src="/js/core.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/items.js"></script>
+<script src="/js/emoji.js"></script>
+<script src="/js/motion.js"></script>
+<script src="/js/state.js"></script>
+<script src="/js/search.js"></script>
+<script src="/js/views.js"></script>
+<script src="/js/grid.js"></script>
+<script src="/js/extras.js"></script>
+<script src="/js/likes.js"></script>
+<script src="/js/data.js"></script>
+<script src="/js/explore.js"></script>
+<script src="/js/panel.js"></script>
+<script src="/js/viewer.js"></script>
+<script src="/js/controls.js"></script>
+<script src="/js/main.js"></script>
+</body>
+</html>

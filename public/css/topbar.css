@@ -1,0 +1,39 @@
+.top{position:sticky;top:8px;z-index:40;max-width:var(--max);margin:8px auto 0;width:calc(100% - 16px);height:64px;display:flex;align-items:center;gap:10px;padding:0 10px 0 12px;border-radius:20px;background:var(--glassbar);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 2px 14px var(--shadow);transition:background .3s,box-shadow .3s;animation:upIn .5s var(--ease)}
+.logo{display:flex;align-items:center;gap:11px;font-size:18px;font-weight:500;text-decoration:none;color:var(--text);flex:none;padding:6px 10px 6px 4px;border-radius:14px}
+.logo:hover{background:var(--hover)}
+.lm{width:38px;height:38px;border-radius:12px;background:var(--primary);display:grid;place-items:center;transform:rotate(-8deg);transition:transform .5s var(--ease)}
+.logo:hover .lm{transform:rotate(8deg) scale(1.05)}
+.lm::after{content:"";width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+.sbox{flex:1;max-width:560px;margin:0 auto;position:relative}
+.sin{position:relative;display:block}
+.sin input{width:100%;height:44px;border-radius:22px;border:2px solid transparent;background:var(--input);padding:0 42px 0 46px;font-size:16px;outline:none;transition:border-color .2s,background .2s}
+.sin input:focus{border-color:var(--primary);background:var(--side)}
+.sin input::placeholder{color:var(--sec)}
+.sin>.i{position:absolute;left:14px;top:10px;color:var(--sec);pointer-events:none;transition:color .2s}
+.sin input:focus~.i{color:var(--primary)}
+.sclear{position:absolute;right:5px;top:4px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--sec);opacity:0;transform:scale(.6);pointer-events:none;transition:.2s var(--ease)}
+.sclear.on{opacity:1;transform:none;pointer-events:auto}
+.sclear .i{width:20px;height:20px}
+.sdrop{position:absolute;left:0;right:0;top:54px;max-height:min(70vh,560px);overflow-y:auto;padding:6px 0;border-radius:18px;background:var(--side);box-shadow:0 12px 44px rgba(0,0,0,.35),0 0 0 1px var(--div);transform-origin:50% 0;transform:translateY(-6px) scale(.97);opacity:0;pointer-events:none;transition:transform .28s var(--ease),opacity .2s}
+.sdrop.on{transform:none;opacity:1;pointer-events:auto}
+.acts2{display:flex;align-items:center;gap:2px;flex:none}
+.bdg{position:absolute;top:3px;right:2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--primary);color:#fff;font-size:11px;font-weight:500;display:grid;place-items:center;transform:scale(1);transition:transform .3s var(--ease)}
+.bdg:empty{transform:scale(0)}
+.bdg.bump{animation:pop .45s var(--ease)}
+.net{max-width:var(--max);margin:0 auto;height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:10px;font-size:14px;color:var(--sec);transition:height .3s var(--ease)}
+.net.on{height:36px}
+.stitle{padding:10px 20px 6px;color:var(--sec);font-size:14px;font-weight:500;display:flex;justify-content:space-between}
+.ci{display:flex;align-items:center;gap:12px;width:calc(100% - 12px);margin:0 6px;padding:8px 10px;border-radius:12px;min-height:62px;text-align:left;transition:background .15s}
+.ci:hover,.ci.kb{background:var(--hover)}
+.cb{flex:1;min-width:0}
+.ci .top2{display:flex;align-items:center;gap:5px}
+.nm{font-weight:500;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{color:var(--sec);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.ci .x{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--sec);opacity:0;transition:opacity .15s,background .15s}
+.ci:hover .x{opacity:1}.ci .x:hover{background:var(--div)}
+.ci .x .i{width:18px;height:18px}
+.av{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:500;font-size:18px;position:relative;overflow:hidden;background:linear-gradient(var(--c1,#72d5fd),var(--c2,#2a9ef1))}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--avbg);animation:fadeIn .4s}
+.av-ic{background:var(--prim-soft);color:var(--primary)}
+.vb{width:18px;height:18px;flex:none}
+@media(max-width:760px){.logo span:not(.lm){display:none}.logo{padding:4px}.top{gap:6px;padding:0 6px 0 8px;height:60px}.sdrop{position:fixed;left:8px;right:8px;top:76px}}

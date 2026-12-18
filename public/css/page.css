@@ -1,0 +1,17 @@
+.page{max-width:var(--max);margin:0 auto;padding:12px 8px 90px;width:100%}
+.card{background:var(--side);border-radius:22px;box-shadow:0 2px 14px var(--shadow);transition:background .3s}
+.welcome{min-height:calc(100vh - 120px);display:grid;place-items:center;padding:20px 0}
+.wcard{max-width:520px;width:100%;text-align:center;padding:30px 28px 24px;background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:upIn .6s var(--ease)}
+.wfig{width:120px;margin:0 auto;animation:bob 3.4s ease-in-out infinite;filter:drop-shadow(0 14px 18px rgba(0,0,0,.35))}
+@keyframes bob{50%{transform:translateY(-9px)}}
+.fig rect{transition:fill .7s}
+.wcard h1{margin:14px 0 8px;font-size:30px;font-weight:500;letter-spacing:-.2px}
+.wcard p{color:var(--sec);margin:0 auto 20px;line-height:1.55;max-width:420px}
+.peers{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+.peer{width:84px;padding:8px 4px;border-radius:16px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;transition:background .15s;animation:upIn .45s var(--ease) both}
+.peer:hover{background:var(--hover)}
+.peer .av{width:54px;height:54px;font-size:20px}
+.peer span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wtry{margin-top:16px;color:var(--sec);font-size:14px}
+.wnote{margin-top:18px;font-size:12.5px;color:var(--sec)}
+.slab{font-size:13px;color:var(--sec);font-weight:500;margin-top:24px}

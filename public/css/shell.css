@@ -1,0 +1,41 @@
+.shell{max-width:var(--wmax);margin:0 auto;padding:0 20px}
+.shell>.page{max-width:none;margin:0;padding:12px 0 90px;width:auto;min-width:0}
+.lrail{display:none}
+@media(min-width:1240px){
+  .shell{display:grid;grid-template-columns:248px minmax(0,1fr);gap:24px;align-items:start}
+  .lrail{display:block;position:sticky;top:80px;padding-top:22px}
+  .lgw{width:248px}
+}
+@media(max-width:1699px){body.pan .lrail{display:none}body.pan .shell{grid-template-columns:minmax(0,1fr)}}
+.soc{grid-template-columns:minmax(0,1fr) 320px}
+/* side columns scroll with the page and stick once their end is reached, so nothing is cut off */
+.lrail,.rrail{max-height:none;overflow:visible}
+.rrail{position:sticky;top:80px}
+@media(max-width:1239px){.soc{grid-template-columns:minmax(0,1fr) 300px}}
+@media(max-width:899px){.soc{grid-template-columns:minmax(0,1fr)}.rrail{position:static}}
+.lr.on{background:var(--hover)}
+.lr.on b{color:var(--primary)}
+/* phone: a tab bar at the bottom, like a social app */
+.bnav{display:none}
+@media(max-width:760px){
+  .shell{padding:0 8px}
+  .bnav{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(4,1fr);height:calc(62px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:color-mix(in srgb,var(--bg0) 88%,transparent);backdrop-filter:saturate(1.5) blur(16px);-webkit-backdrop-filter:saturate(1.5) blur(16px);border-top:1px solid var(--div)}
+  .bn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:650;color:var(--sec);transition:color .2s}
+  .bn .i{width:24px;height:24px;transition:transform .35s var(--spring)}
+  .bn.on{color:var(--primary)}
+  .bn.on .i{transform:translateY(-1px) scale(1.08)}
+  .fab{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+  .netchip{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .shell>.page{padding-bottom:120px}
+  #favBtn{display:none}
+}
+/* animated emoji are drawn from small Lottie files, not big GIFs */
+.emo{display:inline-block;width:1.35em;height:1.35em;vertical-align:-.3em;animation:none;line-height:0}
+.emo svg,.emo img{width:100%!important;height:100%!important;display:block}
+.efig .emo,.wfig .emo,.lmz .emo{width:100%;height:auto;aspect-ratio:1;vertical-align:top}
+.about .emo{width:44px;height:44px;margin:2px 0 12px;display:block}
+.asec h3 .emo,.scard h1 .emo{margin-left:2px}
+.burst .emo{width:46%;height:46%;animation:burst .9s var(--ease) forwards}
+.lk .emo{width:18px;height:18px;margin-left:-2px}
+.fdisc .emo,.fend .emo{width:26px;height:26px}
