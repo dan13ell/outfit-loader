@@ -311,15 +311,16 @@ function knownId(name){
 }
 document.addEventListener('pointerover', e => {
   const op = e.target.closest && e.target.closest('[data-open]');
-  if(!op || e.pointerType === 'touch') return;
+  // the drifting heads at the top pass under a still mouse all the time, so they don't count
+  if(!op || e.pointerType === 'touch' || op.classList.contains('hhead')) return;
   const name = op.dataset.open;
   clearTimeout(PF.t);
   PF.t = setTimeout(() => {
     const id = knownId(name);
     if(!id || PF.has(id)) return;
     PF.add(id);
-    rb('users', `/v1/users/${id}`).catch(() => {});
-    rb('avatar', `/v2/avatar/users/${id}/outfits?itemsPerPage=50&isEditable=true`).then(d => {
+    rb('users', `/v1/users/${id}`, {low:true}).catch(() => {});
+    rb('avatar', `/v2/avatar/users/${id}/outfits?itemsPerPage=50&isEditable=true`, {low:true}).then(d => {
       const ids = (d.data || []).slice(0, 30).map(o => String(o.id));
       if(ids.length) thumbs('outfit', ids, '420x420').catch(() => {});
     }).catch(() => {});
