@@ -10,12 +10,55 @@ function shuffleArr(a){ for(let i = a.length - 1; i > 0; i--){ const j = Math.fl
 // On the website the feed comes ready-made from the site's own Worker (/api/feed): no waiting for
 // players to be found. Opened as a file from disk, the page finds players itself as before.
 const FAPI = HOSTED_ && !!SELFP;
-const FEED = {items:[], pool:[], tab:['foryou', 'top', 'new'].includes(store.get('ftab', 'foryou')) ? store.get('ftab', 'foryou') : 'foryou', tok:0, busy:false,
+const FEED = {q:'', typed:'', items:[], pool:[], tab:['foryou', 'top', 'new'].includes(store.get('ftab', 'foryou')) ? store.get('ftab', 'foryou') : 'foryou', tok:0, busy:false,
   seed:Math.floor(Math.random() * 1e6), offset:0, next:0,
   src:{groups:shuffleArr(DGROUPS.slice()), gi:0, cur:{}, users:[], seen:new Set()}};
 const FNOTE = {foryou:'Random players on Roblox and what they’re wearing right now. Default free avatars are left out.',
   top:FAPI ? 'The looks and outfits people liked most on Outfit Loader.' : 'The looks people liked most, from everything you’ve loaded so far.',
   new:'Players who just joined Explore.'};
+/* ================= styles: meme, emo, y2k… ================= */
+// the server knows many more item words per style; these are for the buttons and for the page opened from disk
+const STY = [
+  {k:'meme', label:'Meme', e:'🤡', w:['meme', 'noob', 'troll', 'shrek', 'funny', 'derp', 'brainrot', 'skibidi', 'doge', 'cursed', 'sigma', 'silly', 'goofy', 'banana', 'hotdog', 'chicken', 'potato']},
+  {k:'emo', label:'Emo', e:'🖤', w:['emo', 'scene', 'punk', 'grunge', 'skull', 'studded', 'spike', 'chain', 'goth', 'black']},
+  {k:'cute', label:'Cute', e:'🎀', w:['cute', 'kawaii', 'bunny', 'bow', 'heart', 'pink', 'bear', 'strawberry', 'ribbon', 'kitty']},
+  {k:'y2k', label:'Y2K', e:'⭐', w:['y2k', 'butterfly', 'star', 'baddie', 'rhinestone', 'flare', 'bling']},
+  {k:'goth', label:'Goth', e:'🦇', w:['goth', 'gothic', 'vamp', 'bat', 'cross', 'lace', 'corset', 'dark', 'demon']},
+  {k:'anime', label:'Anime', e:'🌸', w:['anime', 'ahoge', 'moe', 'uwu', 'katana', 'chibi', 'blush']},
+  {k:'preppy', label:'Preppy', e:'🎾', w:['preppy', 'tennis', 'polo', 'pearl', 'headband', 'pastel', 'cardigan']},
+  {k:'streetwear', label:'Streetwear', e:'🧢', w:['hoodie', 'cargo', 'baggy', 'puffer', 'balaclava', 'cap', 'sneaker', 'drip']},
+  {k:'fantasy', label:'Fantasy', e:'🧚', w:['fairy', 'wings', 'dragon', 'elf', 'horns', 'halo', 'angel', 'crown', 'knight', 'wizard', 'witch']},
+  {k:'rich', label:'Rich', e:'💎', w:['korblox', 'headless', 'dominus', 'valkyrie', 'gold', 'diamond', 'crown']},
+  {k:'sporty', label:'Sporty', e:'⚽', w:['sport', 'jersey', 'football', 'soccer', 'basketball', 'tracksuit']},
+  {k:'animal', label:'Animal', e:'🐱', w:['cat', 'dog', 'fox', 'wolf', 'bunny', 'tail', 'ears', 'paw', 'frog']},
+  {k:'robot', label:'Robot', e:'🤖', w:['robot', 'cyborg', 'mecha', 'cyber', 'android', 'visor']},
+  {k:'winter', label:'Winter', e:'❄️', w:['christmas', 'santa', 'reindeer', 'snow', 'winter', 'scarf', 'beanie']},
+  {k:'cowboy', label:'Cowboy', e:'🤠', w:['cowboy', 'western', 'sheriff']}
+];
+const STYALIAS = {memes:'meme', funny:'meme', noob:'meme', kawaii:'cute', gothic:'goth', street:'streetwear', christmas:'winter', sport:'sporty', sports:'sporty', fairy:'fantasy', robots:'robot', animals:'animal', scene:'emo', punk:'emo'};
+// exact: only a whole style word counts (used by the big search); otherwise a start of one is enough
+function styleFor(v, exact){
+  v = String(v || '').toLowerCase().trim().replace(/\s*(avatars?|outfits?|looks?|style|core|aesthetic)$/, '').trim();
+  if(v.length < 2) return null;
+  const k = STYALIAS[v] || v;
+  return STY.find(s => s.k === k) || (!exact && v.length >= 3 && STY.find(s => s.k.startsWith(v) || s.label.toLowerCase().startsWith(v))) || null;
+}
+function drawStyles(){
+  const box = $('#schips'); if(!box) return;
+  box.innerHTML = STY.map((s, i) => `<button class="schip rp ${FEED.q === s.k ? 'on' : ''}" data-style="${s.k}" style="--i:${i}"><span class="se">${s.e}</span>${esc(s.label)}</button>`).join('');
+}
+function pickStyle(k, scroll, typed){
+  if(FEED.q === k && !scroll) k = '';
+  FEED.q = k || ''; FEED.typed = typed || '';
+  if(S.mode !== 'empty'){ goHome(); setTimeout(() => pickStyle(FEED.q, true, typed), 60); return; }
+  drawStyles();
+  vt(() => homeFeed(true));
+  if(scroll) setTimeout(() => $('#exploreSec').scrollIntoView({behavior: reduced ? 'auto' : 'smooth', block:'start'}), 40);
+}
+function styleMatch(o, st){
+  const d = S.det[o.id], names = ((d && d.assets) || []).map(a => String(a.name || '').toLowerCase()).join(' | ') + ' ' + String(o.top || '').toLowerCase();
+  return [st.k, ...st.w].some(w => names.includes(w));
+}
 function since(t){
   if(!t) return '';
   const m = Math.max(0, Math.round((Date.now() - t) / 60000));
@@ -25,7 +68,9 @@ function paintFtabs(){
   $$('#ftabs [data-ftab]').forEach(b => { b.classList.toggle('on', b.dataset.ftab === FEED.tab); b.setAttribute('aria-selected', b.dataset.ftab === FEED.tab); });
   const on = $('#ftabs .on'), ind = $('#sind');
   if(on && on.offsetWidth){ ind.style.width = on.offsetWidth + 'px'; ind.style.transform = `translateX(${on.offsetLeft}px)`; }
-  $('#fnote').textContent = FNOTE[FEED.tab];
+  const st = FEED.q && STY.find(s => s.k === FEED.q);
+  $('#ftabs').classList.toggle('dim', !!st);
+  $('#fnote').innerHTML = st ? `<span class="stynote"><b>${st.e} ${esc(st.label)} avatars</b> · players wearing ${esc(st.label.toLowerCase())}-style items <button class="lnk" data-style="">Show everything</button>${FEED.typed ? ` · <button class="lnk" data-open="${esc(FEED.typed)}">Looking for the player @${esc(FEED.typed)}?</button>` : ''}</span>` : esc(FNOTE[FEED.tab]);
 }
 function postHtml(o, i){
   const img = o.img ? `<img src="${esc(o.img)}" alt="" class="ld">` : '<div class="sk"></div>';
@@ -109,7 +154,7 @@ async function loadApi(){
   $('#fmore').innerHTML = '';
   let got = null;
   try{
-    const r = await fetch(`/api/feed?sort=${FEED.tab}&seed=${FEED.seed}&offset=${FEED.offset}&limit=20`);
+    const r = await fetch(`/api/feed?sort=${FEED.q ? 'foryou' : FEED.tab}&seed=${FEED.seed}&offset=${FEED.offset}&limit=20${FEED.q ? '&q=' + encodeURIComponent(FEED.q) : ''}`);
     if(r.ok) got = await r.json();
   }catch{}
   FEED.busy = false;
@@ -128,7 +173,8 @@ async function loadApi(){
   for(const o of posts) if(!FEED.pool.some(x => x.id === o.id)) FEED.pool.push(o);
   if(posts.length) addPosts(posts);
   if(!FEED.items.length){
-    grid.innerHTML = FEED.tab === 'top'
+    const st = FEED.q && STY.find(x => x.k === FEED.q);
+    grid.innerHTML = st ? `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>No ${esc(st.label.toLowerCase())} looks yet</h3><p>New players are added every few minutes, so check back soon. <button class="lnk" data-style="">Show everything</button></p></div>` : FEED.tab === 'top'
       ? `<div class="card ecard"><div class="efig">${mascot('love')}</div><h3>No likes yet</h3><p>Double-tap a look you like, or tap its heart. It shows up here for everyone.</p></div>`
       : `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>Explore is warming up</h3><p>The first players are being added right now. Try again in a minute.</p></div>`;
   }
@@ -137,7 +183,7 @@ async function loadApi(){
 }
 async function loadBatch(){
   if(FAPI) return loadApi();
-  if(FEED.busy || S.mode !== 'empty' || FEED.tab !== 'foryou') return;
+  if(FEED.busy || S.mode !== 'empty' || FEED.tab !== 'foryou' || FEED.q) return;
   FEED.busy = true;
   const tok = FEED.tok, grid = $('#pfeed');
   grid.insertAdjacentHTML('beforeend', feedSkeletonCards(FEED.items.length ? 2 : 4));
@@ -193,6 +239,13 @@ function homeFeed(reset){
   S.view = FEED.items;
   paintFtabs();
   if(FAPI){ if(!FEED.items.length) loadApi(); else updateMore(); drawTrending(); return; }
+  if(FEED.q){
+    const st = STY.find(x => x.k === FEED.q), hit = FEED.pool.filter(o => styleMatch(o, st));
+    $('#pfeed').innerHTML = hit.length ? '' : `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>No ${esc(st.label.toLowerCase())} looks loaded yet</h3><p>Scroll through For you for a while, then try again. <button class="lnk" data-style="">Show everything</button></p></div>`;
+    if(hit.length) addPosts(hit);
+    $('#fmore').innerHTML = '';
+    return;
+  }
   if(FEED.tab === 'top'){ if(reset || !FEED.items.length) rankTop(); return; }
   if(!FEED.items.length){ if(reset) FEED.pool = []; loadBatch(); } else updateMore();
   drawTrending();
@@ -337,7 +390,9 @@ document.addEventListener('click', e => {
   const pm = t.closest('[data-pmenu]');
   if(pm){ e.stopPropagation(); postMenu(pm); return; }
   const ft = t.closest('[data-ftab]');
-  if(ft){ e.stopPropagation(); setFtab(ft.dataset.ftab); return; }
+  if(ft){ e.stopPropagation(); if(FEED.q){ FEED.q = ''; drawStyles(); if(ft.dataset.ftab === FEED.tab){ vt(() => homeFeed(true)); return; } } setFtab(ft.dataset.ftab); return; }
+  const sy = t.closest('[data-style]');
+  if(sy){ e.stopPropagation(); e.preventDefault(); if(sy.closest('#sdrop')){ closeDrop(); sq.blur(); sq.value = ''; } pickStyle(sy.dataset.style, !sy.closest('#schips') && !sy.closest('#fnote')); return; }
   const nv = t.closest('[data-nav]');
   if(nv){ e.stopPropagation(); const k = nv.dataset.nav; if(k === 'home'){ if(S.panel) closePanel(); if(S.mode === 'empty') scrollTo({top:0, behavior: reduced ? 'auto' : 'smooth'}); else goHome(); } else if(k === 'favs') openFavs(); else if(k === 'search'){ scrollTo({top:0}); sq.focus(); } else openSettings(); return; }
   if(t.closest('#feedMore')){ e.stopPropagation(); feedMore(); return; }

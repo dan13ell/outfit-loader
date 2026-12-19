@@ -77,15 +77,17 @@ function paintMeta(o){
 }
 function markSel(){ $$('.msg.sel').forEach(m => m.classList.remove('sel')); if(S.panel === 'outfit' && S.curId){ const c = cardOf(S.curId); c && c.classList.add('sel'); } }
 function showError(e, input){
+  // Roblox's own short answers ("HTTP 400") mean nothing to people, so they get a plain sentence
+  if(/^HTTP \d+/.test(e.message || '') && e.status && e.status < 500){ e = (S.user && input && S.user.name.toLowerCase() === String(input).replace(/^@/, '').toLowerCase()) ? Object.assign(new Error(`Roblox wouldn’t show @${S.user.name}’s outfits right now. Their inventory may be private.`), {notFound:true, priv:true}) : Object.assign(new Error(`We couldn’t find a Roblox player called “${String(input || '').replace(/^@/, '')}”. Check the spelling, or paste their profile link.`), {notFound:true, sugg:e.sugg}); }
   const net = !e.notFound && !e.status;
   $('#prof').classList.add('hide'); $('#extra').classList.add('hide'); chrome(false, false);
   const sug = e.sugg || [];
   $('#feed').innerHTML = `<div class="fin up"><div class="card ecard"><div class="efig">${mascot('sad')}</div>
-    <h3>${net ? 'Can’t reach Roblox right now' : 'Account not found'}</h3>
+    <h3>${net ? 'Can’t reach Roblox right now' : e.many ? 'Which one?' : e.priv ? 'Outfits are hidden' : 'Account not found'}</h3>
     <p>${net ? 'The proxy did not answer. Try again in a moment, or add your own proxy in Settings.' : esc(e.message)}</p>
     ${net ? `<button class="btnp rp" data-open="${esc(input)}">Try again</button>` : ''}
-    ${sug.length ? `<div class="stitle"><span>Did you mean</span></div>${sug.slice(0, 6).map(userRow).join('')}` : ''}</div></div>`;
-  if(sug.length) fillHeads($('#feed'), sug.slice(0, 6));
+    ${sug.length ? `<div class="stitle"><span>${e.many ? 'Players with this name' : 'Did you mean'}</span></div><div class="esug">${sug.slice(0, 8).map(userRow).join('')}</div>` : ''}</div></div>`;
+  if(sug.length) fillHeads($('#feed'), sug.slice(0, 8));
 }
 
 
@@ -94,6 +96,7 @@ const ago = d => { const s = (Date.now() - new Date(d)) / 1000; const u = [[3153
 function extraShell(){
   const sk = '<div class="skl" style="width:70%"></div><div class="skl" style="width:45%"></div><div class="skl" style="width:60%"></div>';
   $('#extra').innerHTML = `
+    <div class="xtitle"><h2>More about ${S.user ? '@' + esc(S.user.name) : 'this player'}</h2><span>What they wear now, their groups and favourite games</span></div>
     <div class="xc" id="xCur"><div class="xh"><h3>Wearing now</h3><span id="xCurN"></span></div>
       <div class="cur"><div class="cimg" id="cImg" data-act="opencur" title="Open details">${S.user && S.user.body ? `<img src="${esc(S.user.body)}" alt="Current avatar">` : '<div class="sk"></div>'}</div>
       <div><div class="citems" id="cItems"><div class="skl" style="width:80%"></div><div class="skl" style="width:65%"></div><div class="skl" style="width:72%"></div></div>

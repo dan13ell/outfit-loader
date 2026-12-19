@@ -1,0 +1,62 @@
+/* ================= styles row in Explore ================= */
+.styles{display:flex;align-items:center;gap:10px;margin:2px 0 10px;min-width:0}
+.slab{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--sec);flex:none}
+.schips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 2px;mask-image:linear-gradient(90deg,#000 92%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);min-width:0}
+.schips::-webkit-scrollbar{display:none}
+.schip{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px 0 9px;border-radius:99px;background:var(--chip);border:1px solid var(--div);font:600 13.5px var(--font,inherit);color:var(--text);cursor:pointer;transition:transform .35s var(--out),background .2s,border-color .2s,color .2s;animation:chipIn .5s var(--out) backwards;animation-delay:calc(var(--i) * 35ms)}
+.schip .se{font-size:16px;display:inline-block;transition:transform .45s cubic-bezier(.3,1.8,.5,1)}
+.schip:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--primary) 45%,var(--div))}
+.schip:hover .se{transform:rotate(-14deg) scale(1.3)}
+.schip.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.schip.on .se{animation:seBounce .7s cubic-bezier(.3,1.8,.5,1)}
+@keyframes chipIn{from{opacity:0;transform:translateX(18px) scale(.9)}}
+@keyframes seBounce{0%{transform:scale(1)}30%{transform:scale(1.6) rotate(18deg)}60%{transform:scale(.9) rotate(-8deg)}100%{transform:scale(1)}}
+#ftabs.dim{opacity:.55}
+.stynote b{color:var(--text)}
+.ci.sty .av-ic{font-size:20px;background:color-mix(in srgb,var(--primary) 16%,var(--chip))}
+.esug{max-height:420px;overflow:auto;margin-top:2px}
+.pfeed .ecard,.pfeed .fend{grid-column:1/-1}
+
+/* ================= small surprises ================= */
+.lm{transform-origin:50% 8%;will-change:transform;display:inline-grid}
+
+/* a thin bar at the top while data loads */
+.tbar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:9999;pointer-events:none;transform:scaleX(0);transform-origin:left;opacity:0;
+  background:linear-gradient(90deg,var(--primary),#7cc4ff,var(--primary));background-size:200% 100%;box-shadow:0 0 12px var(--primary)}
+.tbar.on{opacity:1;animation:tbGrow 8s cubic-bezier(.1,.6,.2,1) forwards,tbFlow 1.2s linear infinite}
+.tbar.done{animation:none;transform:scaleX(1);opacity:0;transition:opacity .4s .1s,transform .25s}
+@keyframes tbGrow{0%{transform:scaleX(0)}15%{transform:scaleX(.35)}100%{transform:scaleX(.92)}}
+@keyframes tbFlow{to{background-position:-200% 0}}
+
+/* flying things */
+.fxh{position:fixed;z-index:9998;width:16px;height:16px;pointer-events:none;background:var(--c);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7.5-4.6-9.6-9.1C.9 8.5 3 4.5 6.9 4.5c2.1 0 3.6 1.2 5.1 3 1.5-1.8 3-3 5.1-3 3.9 0 6 4 4.5 7.4C19.5 16.4 12 21 12 21z'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7.5-4.6-9.6-9.1C.9 8.5 3 4.5 6.9 4.5c2.1 0 3.6 1.2 5.1 3 1.5-1.8 3-3 5.1-3 3.9 0 6 4 4.5 7.4C19.5 16.4 12 21 12 21z'/%3E%3C/svg%3E") center/contain no-repeat}
+.fxfly{position:fixed;z-index:9998;pointer-events:none;object-fit:contain;background:var(--phbg);box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.fxrain{position:fixed;top:0;z-index:9997;pointer-events:none;border-radius:50%;background:var(--phbg);box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.fxs{position:fixed;z-index:50;width:10px;height:10px;pointer-events:none;background:var(--primary);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+
+/* pictures lean towards the mouse, with a shine that follows it */
+.post .ph,#feed .msg .ph{transition:transform .5s var(--out);transform-style:preserve-3d;will-change:transform}
+.post .ph::after,#feed .msg .ph::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;
+  background:radial-gradient(circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.28),transparent 55%);mix-blend-mode:soft-light}
+.post .ph:hover::after,#feed .msg .ph:hover::after{opacity:1}
+.post .ph,#feed .msg .ph{position:relative}
+
+/* buttons that follow the mouse a little */
+.btnp,#feedMore,.hdown{transition:translate .25s var(--out),transform .2s,background .2s,box-shadow .2s}
+
+/* big title letters */
+.htitle .wd{white-space:nowrap;font-style:normal}
+.htitle .ch{display:inline-block;font-weight:inherit;transition:transform .35s cubic-bezier(.3,1.6,.5,1),color .3s}
+.htitle .hl .ch{color:var(--primary)}
+.hbody{will-change:transform,opacity}
+.hrow{will-change:translate}
+
+/* everything above turns itself off with "Turn off animations" */
+html.calm .tbar,html.calm .fxh,html.calm .fxfly,html.calm .fxrain,html.calm .fxs{display:none}
+html.calm .post .ph,html.calm #feed .msg .ph{transform:none!important}
+html.calm .schip{animation:none}
+.schips{flex-wrap:nowrap}
+.hero{overflow:clip}
+@media(max-width:640px){.slab{display:none}.styles{margin:0 -4px 8px}}

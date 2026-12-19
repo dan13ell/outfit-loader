@@ -6,12 +6,33 @@
 // Every 10 minutes it adds new players to the feed by itself, so visitors never wait for that.
 import { DurableObject } from 'cloudflare:workers';
 
-const GROUPS = [2845568, 15102943, 255729870, 5120700, 4279202, 12034553, 34965376, 35797465, 32688328, 34301489];
+const GROUPS = [2845568, 15102943, 255729870, 5120700, 4279202, 12034553, 34965376, 35797465, 32688328, 34301489,
+  // groups around a style, so searching styles finds more
+  5826271, 35251511, 8179310, 15403828, 5218018, 17208166, 934802175, 175661976, 289921005];
+// words people search for, and the item names that usually go with them
+const STYLES = {
+  meme: ['meme', 'noob', 'troll', 'shrek', 'funny', 'derp', 'brainrot', 'skibidi', 'doge', 'cursed', 'sigma', 'rizz', 'silly', 'goofy', 'tralalero', 'bombardiro', 'tung', 'sahur', 'banana', 'hotdog', 'chicken', 'potato', 'bacon', 'mewing', 'cheese'],
+  emo: ['emo', 'scene', 'punk', 'grunge', 'vkei', 'skull', 'studded', 'spike', 'chain', 'goth', 'black', 'tattoo', 'piercing', 'eyeliner'],
+  goth: ['goth', 'gothic', 'vamp', 'bat', 'cross', 'lace', 'skull', 'corset', 'victorian', 'dark', 'black', 'demon'],
+  cute: ['cute', 'kawaii', 'bunny', 'bow', 'heart', 'pink', 'bear', 'strawberry', 'ribbon', 'cat ears', 'kitty', 'bubble', 'pastel'],
+  y2k: ['y2k', 'butterfly', 'star', 'baddie', 'clip', 'rhinestone', 'flare', 'bling', 'cyber'],
+  anime: ['anime', 'ahoge', 'moe', 'uwu', 'kawaii', 'katana', 'cat ears', 'chibi', 'manga', 'blush'],
+  preppy: ['preppy', 'tennis', 'polo', 'pearl', 'headband', 'pastel', 'cardigan', 'pleated', 'pink'],
+  sporty: ['sport', 'jersey', 'football', 'soccer', 'basketball', 'sneaker', 'tracksuit', 'running', 'messi', 'ronaldo', 'cleats'],
+  fantasy: ['fairy', 'wings', 'dragon', 'elf', 'horns', 'halo', 'angel', 'demon', 'crown', 'knight', 'wizard', 'magic', 'witch', 'mermaid'],
+  rich: ['limited', 'korblox', 'headless', 'dominus', 'sparkle time', 'valkyrie', 'fedora', 'gold', 'diamond', 'crown', 'chain'],
+  streetwear: ['hoodie', 'cargo', 'baggy', 'puffer', 'balaclava', 'chain', 'cap', 'sneaker', 'drip', 'jordan', 'shades'],
+  cowboy: ['cowboy', 'western', 'sheriff', 'ranch', 'boots'],
+  winter: ['christmas', 'santa', 'reindeer', 'snow', 'winter', 'gingerbread', 'scarf', 'earmuff', 'beanie', 'fur'],
+  robot: ['robot', 'cyborg', 'mecha', 'cyber', 'android', 'visor', 'neon'],
+  animal: ['cat', 'dog', 'fox', 'wolf', 'bunny', 'bear', 'tail', 'ears', 'paw', 'frog', 'duck', 'pig']
+};
+STYLES.memes = STYLES.meme; STYLES.kawaii = STYLES.cute; STYLES.gothic = STYLES.goth; STYLES.street = STYLES.streetwear; STYLES.christmas = STYLES.winter;
 // accessories and layered clothing; a default free avatar has fewer than three of these
 const DRESSED = new Set([8, 41, 42, 43, 44, 45, 46, 47, 64, 65, 66, 67, 68, 69, 70, 71, 72]);
 const SHOWN = [8, 42, 43, 44, 45, 46, 47, 41, 67, 68, 64, 65, 66, 69, 72, 70, 11, 12, 2];
-const MAX_POSTS = 4000;
-const REFILL_EVERY = 10 * 60 * 1000;
+const MAX_POSTS = 8000;
+const REFILL_EVERY = 4 * 60 * 1000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function roblox(sub, path, init) {
@@ -40,6 +61,9 @@ async function thumbs(kind, ids, size) {
   }
   return out;
 }
+function tagsOf(a) {
+  return ' ' + ((a && a.assets) || []).map(x => String(x.name || '').toLowerCase()).join(' | ') + ' ';
+}
 const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), {status, headers: {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra}});
 
 export class Hub extends DurableObject {
@@ -57,6 +81,12 @@ export class Hub extends DurableObject {
       this.sql.exec('CREATE INDEX IF NOT EXISTS counts_n ON counts(n)');
       this.sql.exec('CREATE TABLE IF NOT EXISTS likes (id TEXT, client TEXT, t INTEGER, PRIMARY KEY (id, client))');
       this.sql.exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
+      // words to search by: the names of everything a player wears
+      try { this.sql.exec('ALTER TABLE posts ADD COLUMN tags TEXT'); } catch (e) {}
+      for (const r of this.sql.exec('SELECT id, avatar FROM posts WHERE tags IS NULL LIMIT 5000').toArray()) {
+        let a = null; try { a = JSON.parse(r.avatar || 'null'); } catch (e) {}
+        this.sql.exec('UPDATE posts SET tags = ? WHERE id = ?', tagsOf(a), r.id);
+      }
       if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + 3000);
     });
   }
@@ -77,7 +107,7 @@ export class Hub extends DurableObject {
   async doRefill(want) {
     // 1. players: newest members of a few big public groups, walking further back each time
     const cur = this.kv('cursors') || {};
-    const groups = GROUPS.slice().sort(() => Math.random() - .5).slice(0, 3);
+    const groups = GROUPS.slice().sort(() => Math.random() - .5).slice(0, 4);
     let users = [];
     await Promise.all(groups.map(async g => {
       const c = cur[g] || '';
@@ -113,13 +143,13 @@ export class Hub extends DurableObject {
     for (const {u, a} of fresh) {
       const uid = String(u.userId), sh = shownOf(a);
       const top = (a.assets || []).find(x => [8, 42, 43, 44, 45, 46, 47].includes(x.assetType.id)) || sh[0];
-      this.sql.exec(`INSERT OR REPLACE INTO posts (id, uid, user, dn, ver, type, n, top, img, head, icons, avatar, rnd, created, pic)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      this.sql.exec(`INSERT OR REPLACE INTO posts (id, uid, user, dn, ver, type, n, top, img, head, icons, avatar, rnd, created, pic, tags)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         'look-' + uid, uid, u.username, u.displayName || u.username, u.hasVerifiedBadge ? 1 : 0, a.playerAvatarType || '',
         (a.assets || []).length, top ? top.name : 'Current look', bodies[uid] || null, heads[uid] || null,
         JSON.stringify(sh.map(s => ({id: String(s.id), name: s.name, img: icons[String(s.id)] || null}))),
         JSON.stringify({assets: a.assets, bodyColor3s: a.bodyColor3s, bodyColors: a.bodyColors, scales: a.scales, playerAvatarType: a.playerAvatarType}),
-        Math.floor(Math.random() * 1e6), now, now);
+        Math.floor(Math.random() * 1e6), now, now, tagsOf(a));
     }
 
     // 4. posts whose picture wasn't ready get another try; pictures older than 20 days are renewed
@@ -175,6 +205,16 @@ export class Hub extends DurableObject {
         return json({posts: out, next: rows.length === limit ? offset + limit : null});
       }
       const seed = Math.abs(+q.get('seed') || 1) % 1000003;
+      // looking for a style: posts that wear the most matching items come first
+      const word = (q.get('q') || '').toLowerCase().trim().slice(0, 40);
+      if (word) {
+        const terms = [...new Set([word, ...(STYLES[word] || [])])].slice(0, 26);
+        const score = terms.map(() => '(p.tags LIKE ?)').join(' + ');
+        const args = terms.map(t => '%' + t.replace(/[%_]/g, '') + '%');
+        const rows = this.sql.exec(`SELECT p.*, IFNULL(c.n, 0) AS likes, (${score}) AS sc FROM posts p LEFT JOIN counts c ON c.id = p.id
+          WHERE p.img IS NOT NULL AND (${score}) > 0 ORDER BY sc DESC, ((p.rnd * 7919 + ${seed}) % 1000003) LIMIT ? OFFSET ?`, ...args, ...args, limit, offset).toArray();
+        return json({posts: rows.map(r => this.post(r)), next: rows.length === limit ? offset + limit : null, styles: Object.keys(STYLES)});
+      }
       const order = sort === 'new' ? 'p.created DESC' : `((p.rnd * 7919 + ${seed}) % 1000003)`;
       const rows = this.sql.exec(`SELECT p.*, IFNULL(c.n, 0) AS likes FROM posts p LEFT JOIN counts c ON c.id = p.id
         WHERE p.img IS NOT NULL ORDER BY ${order} LIMIT ? OFFSET ?`, limit, offset).toArray();

@@ -3,7 +3,16 @@ const SORTS = [['def', 'Roblox order'], ['likes', 'Most liked'], ['value', 'Most
 const sortItems = () => SORTS.map(([k, l]) => ({icon:'none', label:l, check:S.sort === k, act:() => { S.sort = k; store.set('sort', k); renderFeed('up'); toast('Sorted: ' + l, 'sort'); }}));
 $('#home').addEventListener('click', e => { e.preventDefault(); goHome(); });
 $('#favBtn').addEventListener('click', openFavs);
-$('#hForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#hq').value.trim(); if(v){ $('#hq').value = ''; $('#hq').blur(); openUser(v); } else $('#hq').focus(); });
+$('#hForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('#hq').value.trim();
+  if(!v){ $('#hq').focus(); return; }
+  $('#hq').value = ''; $('#hq').blur();
+  // a style word ("meme", "emo") shows looks in that style; "@meme" still opens the player
+  const st = !v.startsWith('@') && styleFor(v, true);
+  if(st){ pickStyle(st.k, true, v); return; }
+  openUser(v);
+});
 $('#themeBtn').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); toggleTheme(r.left + r.width / 2, r.top + r.height / 2); setTimeout(drawThemeBtn, 30); });
 function drawThemeBtn(){ $('#themeBtn').innerHTML = ic(root.dataset.theme === 'dark' ? 'sun' : 'moon'); }
 drawThemeBtn();
@@ -66,7 +75,9 @@ sq.addEventListener('keydown', e => {
     items[kbI].scrollIntoView({block:'nearest'});
   } else if(e.key === 'Enter'){
     e.preventDefault();
-    const it = items[kbI], v = it ? it.dataset.open : sq.value.trim();
+    const it = items[kbI];
+    if(it && it.dataset.style){ closeDrop(); sq.blur(); sq.value = ''; pickStyle(it.dataset.style, true); return; }
+    const v = it ? it.dataset.open : sq.value.trim();
     if(v) openUser(v);
   } else if(e.key === 'Escape'){ e.stopPropagation(); closeDrop(); sq.blur(); }
 });

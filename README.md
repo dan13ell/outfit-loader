@@ -41,11 +41,12 @@ public/              web, jak ho Cloudflare posílá prohlížeči
     panel.js         uložené outfity, boční panel s detailem
     viewer.js        prohlížeč obrázků, stahování, koláž
     controls.js      tlačítka, nastavení, zkratky
+    fx.js            ozdobné animace (vypnou se v Settings)
     main.js          spuštění a adresy
 src/worker.js        Cloudflare Worker: na /r/<služba>/<cesta> čte veřejná data Robloxu a chvíli je pamatuje,
                      /api/... předává Hubu
-src/hub.js           Durable Object s vlastní SQLite databází: feed Explore (každých 10 minut sám přidá
-                     nové hráče), lajky (jeden na návštěvníka) a „Most liked“
+src/hub.js           Durable Object s vlastní SQLite databází: feed Explore (každé 4 minuty sám přidá
+                     nové hráče), hledání stylů (meme, emo…), lajky (jeden na návštěvníka) a „Most liked“
 wrangler.jsonc       nastavení pro Cloudflare
 ```
 

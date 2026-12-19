@@ -42,3 +42,7 @@ html.vt-theme::view-transition-old(root),html.vt-theme::view-transition-new(root
 html.calm *,html.calm *::before,html.calm *::after{animation:none!important;transition:none!important}
 
 .wall{position:fixed;inset:0;z-index:-1;background:var(--bg0);transition:background .4s}
+
+/* keep room for the scrollbar on every page, so nothing jumps sideways when it comes and goes */
+html{scrollbar-gutter:stable;overflow-y:scroll}
+@supports (scrollbar-gutter:stable){html{overflow-y:auto}}

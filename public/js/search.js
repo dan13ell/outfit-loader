@@ -10,25 +10,39 @@ async function resolveUser(v){
   const p = parseInput(v);
   if(!p.id && !p.name) throw new Error('Type a username first.');
   if(p.name){
-    const known = recents.find(r => r.id && r.name.toLowerCase() === p.name.toLowerCase());
+    const lc = p.name.toLowerCase();
+    const known = recents.find(r => r.id && (r.name.toLowerCase() === lc || (r.dn || '').toLowerCase() === lc));
     if(known) return String(known.id);
-    const fp = FEED.pool.find(x => x.user.toLowerCase() === p.name.toLowerCase());
-    if(fp) return fp.uid;
+    const fp = FEED.pool.find(x => x.uid && x.user && x.user.toLowerCase() === lc);
+    if(fp) return String(fp.uid);
+    // a username is 3–20 letters, digits or _; anything else (spaces, dots, emoji) can only be a display name
+    const canBeUser = /^[A-Za-z0-9_]{3,20}$/.test(p.name);
     let d = null, s = null;
-    try{ d = await rb('users', '/v1/usernames/users', {method:'POST', body:JSON.stringify({usernames:[p.name], excludeBannedUsers:false}), once:true}); }catch{}
+    const ask = kw => rb('users', `/v1/users/search?keyword=${encodeURIComponent(kw)}&limit=10`).catch(() => null);
+    // both questions go out together
+    const [dd, ss] = await Promise.all([
+      canBeUser ? rb('users', '/v1/usernames/users', {method:'POST', body:JSON.stringify({usernames:[p.name], excludeBannedUsers:false}), once:true}).catch(() => null) : null,
+      ask(p.name)
+    ]);
+    d = dd; s = ss;
     if(d && d.data && d.data[0]) return String(d.data[0].id);
-    try{ s = await rb('users', `/v1/users/search?keyword=${encodeURIComponent(p.name)}&limit=10`); }catch{}
-    const exact = s && (s.data || []).find(u => u.name.toLowerCase() === p.name.toLowerCase());
+    // Roblox refuses some search words; then try the name without spaces and symbols
+    if(!s || !(s.data || []).length){ const alt = p.name.replace(/[^A-Za-z0-9_]+/g, ''); if(alt.length >= 3 && alt !== p.name) s = await ask(alt) || s; }
+    const list = (s && s.data) || [];
+    const exact = list.find(u => u.name.toLowerCase() === lc);
     if(exact) return String(exact.id);
-    if(!d && !s) throw new Error('Roblox didn’t answer. Try again in a moment.');
-    const e = new Error(`There is no Roblox account with the username “${p.name}”.`);
-    e.sugg = (s && s.data) || [];
-    e.notFound = true;
+    const byDn = list.filter(u => (u.displayName || '').toLowerCase() === lc);
+    if(byDn.length === 1) return String(byDn[0].id);
+    if(!d && !s && canBeUser) throw new Error('Roblox didn’t answer. Try again in a moment.');
+    const e = new Error(byDn.length > 1 ? `${byDn.length} players are called “${p.name}”. Pick the one you mean.` :
+      list.length ? `No player is called exactly “${p.name}”. Maybe one of these?` : `We couldn’t find a Roblox player called “${p.name}”. Check the spelling, or paste their profile link.`);
+    e.sugg = byDn.length > 1 ? byDn.concat(list.filter(u => !byDn.includes(u))) : list;
+    e.notFound = true; e.many = byDn.length > 1;
     throw e;
   }
   try{ await rb('users', `/v1/users/${p.id}`); return p.id; }
   catch(e){
-    if(p.maybeName){ const d = await rb('users', '/v1/usernames/users', {method:'POST', body:JSON.stringify({usernames:[v.trim()], excludeBannedUsers:false})}); if(d.data && d.data[0]) return String(d.data[0].id); }
+    if(p.maybeName){ const d = await rb('users', '/v1/usernames/users', {method:'POST', body:JSON.stringify({usernames:[v.trim()], excludeBannedUsers:false})}).catch(() => null); if(d && d.data && d.data[0]) return String(d.data[0].id); }
     const er = new Error('There is no Roblox account with this ID.'); er.notFound = true; throw er;
   }
 }
@@ -56,7 +70,9 @@ function renderSearch(){
     return;
   }
   const p = parseInput(v);
-  let h = `<button class="ci rp" role="option" data-open="${esc(v)}"><div class="av av-ic">${ic(p.id ? 'hash' : 'at')}</div><div class="cb"><div class="top2"><span class="nm">${p.id ? `User ID ${esc(p.id)}` : `@${esc(p.name)}`}</span></div><div class="sub">Press Enter to load this exact account</div></div></button>`;
+  const st = styleFor(v);
+  let h = st ? `<button class="ci rp sty" role="option" data-style="${st.k}"><div class="av av-ic">${st.e}</div><div class="cb"><div class="top2"><span class="nm">${esc(st.label)} avatars</span></div><div class="sub">Browse looks in this style</div></div></button>` : '';
+  h += `<button class="ci rp" role="option" data-open="${esc(v)}"><div class="av av-ic">${ic(p.id ? 'hash' : 'at')}</div><div class="cb"><div class="top2"><span class="nm">${p.id ? `User ID ${esc(p.id)}` : `@${esc(p.name)}`}</span></div><div class="sub">Press Enter to load this exact account</div></div></button>`;
   if(p.name && v.length >= 3){
     if(SR.q !== v){ SR = {q:v, items:[], loading:true}; clearTimeout(srT); srT = setTimeout(() => fetchSR(v), 380); }
     h += '<div class="stitle"><span>Accounts</span></div>' + (SR.loading ? '<div class="spin-row"><span class="spin"></span></div>' :

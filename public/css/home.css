@@ -115,3 +115,18 @@ body.onhome.herovis .top .sbox{opacity:0;transform:translateY(-10px);pointer-eve
   .pic{width:48px;height:48px;border-radius:12px}
 }
 @media(max-width:680px){.post .phd [data-pmenu]{display:grid}.post .pu small{display:block}.pcap{padding:4px 14px 14px}}
+
+/* Explore: smaller posts, two or three in a row */
+.pfeed{max-width:none;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:12px;align-items:start}
+.post .phd{padding:10px 12px}
+.post .phd .av{width:30px;height:30px}
+.post .pu b{font-size:13.5px}
+.post .pu small{font-size:12px}
+.post .pact{padding:6px 8px 0}
+.post .pcap{padding:2px 12px 12px;font-size:13px}
+.post .pcap p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.post .picons{gap:6px}
+.post .pic{width:40px;height:40px;border-radius:10px}
+@media(max-width:640px){.pfeed{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .post .phd{padding:8px}.post .pu small,.post [data-share]{display:none}
+  .post .pcap{padding:2px 8px 10px;font-size:12.5px}.post .picons{display:none}}
