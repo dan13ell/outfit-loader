@@ -132,6 +132,7 @@ if(FX.fine){
 (function heroFx(){
   const t = $('.htitle'); if(!t) return;
   // split the words into letters, keeping the words' own rise-in animation
+  t.setAttribute('aria-label', t.textContent.replace(/\s+/g, ' ').trim());
   t.querySelectorAll(':scope > span').forEach(w => { w.innerHTML = w.textContent.split(/( +)/).map(x => /^ +$/.test(x) || !x ? x : `<i class="wd">${[...x].map(c => `<b class="ch">${esc(c)}</b>`).join('')}</i>`).join(''); });
   const chars = [...t.querySelectorAll('.ch')];
   if(FX.fine) t.addEventListener('pointermove', e => {
