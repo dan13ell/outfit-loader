@@ -36,17 +36,20 @@ const DRESSED = new Set([8, 41, 42, 43, 44, 45, 46, 47, 64, 65, 66, 67, 68, 69, 
 const SHOWN = [8, 42, 43, 44, 45, 46, 47, 41, 67, 68, 64, 65, 66, 69, 72, 70, 11, 12, 2];
 const REFILL_EVERY = 2 * 60 * 1000;
 // items that go in the catalog (accessories, clothing, faces, heads); body parts and animations come in bundles
-const ITEM_TYPES = new Set([2, 8, 11, 12, 18, 41, 42, 43, 44, 45, 46, 47, 64, 65, 66, 67, 68, 69, 72, 79]);
+const ITEM_TYPES = new Set([2, 8, 11, 12, 18, 41, 42, 43, 44, 45, 46, 47, 64, 65, 66, 67, 68, 69, 70, 71, 72, 79]);
 const STYLE_KEYS = ['meme', 'emo', 'goth', 'cute', 'y2k', 'anime', 'preppy', 'sporty', 'fantasy', 'rich', 'streetwear', 'cowboy', 'winter', 'robot', 'animal'];
 const ALIAS = {memes: 'meme', kawaii: 'cute', gothic: 'goth', street: 'streetwear', christmas: 'winter', funny: 'meme', noob: 'meme', scene: 'emo', punk: 'emo', sport: 'sporty', sports: 'sporty', fairy: 'fantasy'};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// how many requests went out and how many Roblox refused (429), to find the fastest safe pace
+const NET = {req: 0, r429: 0};
 async function roblox(sub, path, init) {
   for (let a = 0; a < 3; a++) {
+    NET.req++;
     const host = a === 1 ? 'roproxy.com' : 'roblox.com';
     try {
       const r = await fetch(`https://${sub}.${host}${path}`, {headers: {'Accept': 'application/json', ...(init && init.body ? {'Content-Type': 'application/json'} : {})}, ...init});
-      if (r.status === 429 || r.status >= 500) { await sleep(400 * (a + 1)); continue; }
+      if (r.status === 429 || r.status >= 500) { if (r.status === 429) NET.r429++; await sleep(400 * (a + 1)); continue; }
       if (!r.ok) return null;
       return JSON.parse((await r.text()).replace(/"(id|targetId|userId)":(\d{15,})/g, '"$1":"$2"'));
     } catch (e) { await sleep(300); }
@@ -58,8 +61,8 @@ async function pool(items, n, fn) {
   await Promise.all(Array.from({length: Math.min(n, items.length)}, async () => { while (i < items.length) { const x = items[i++]; try { await fn(x); } catch (e) {} } }));
 }
 async function thumbs(kind, ids, size) {
-  const path = {body: 'users/avatar', head: 'users/avatar-headshot', asset: 'assets'}[kind];
-  const param = {body: 'userIds', head: 'userIds', asset: 'assetIds'}[kind];
+  const path = {body: 'users/avatar', head: 'users/avatar-headshot', asset: 'assets', outfit: 'users/outfits'}[kind];
+  const param = {body: 'userIds', head: 'userIds', asset: 'assetIds', outfit: 'userOutfitIds'}[kind];
   const out = {};
   for (let i = 0; i < ids.length; i += 100) {
     const d = await roblox('thumbnails', `/v1/${path}?${param}=${ids.slice(i, i + 100).join(',')}&size=${size}&format=Png&isCircular=false`);
@@ -99,6 +102,11 @@ export class Hub extends DurableObject {
       this.sql.exec('CREATE INDEX IF NOT EXISTS posts_pic ON posts(pic)');
       this.sql.exec('CREATE TABLE IF NOT EXISTS styles (style TEXT, id TEXT, sc INTEGER, rnd INTEGER, PRIMARY KEY (style, id))');
       this.sql.exec('CREATE INDEX IF NOT EXISTS styles_order ON styles(style, sc DESC, rnd)');
+      // a post is a player's current look ('look') or one of their saved outfits ('fit')
+      try { this.sql.exec("ALTER TABLE posts ADD COLUMN kind TEXT DEFAULT 'look'"); } catch (e) {}
+      try { this.sql.exec('ALTER TABLE posts ADD COLUMN name TEXT'); } catch (e) {}
+      // players already looked at, so nobody is fetched twice
+      this.sql.exec('CREATE TABLE IF NOT EXISTS seen (uid TEXT PRIMARY KEY)');
       // the catalog: how many players wear each item, and who
       this.sql.exec('CREATE TABLE IF NOT EXISTS items (aid TEXT PRIMARY KEY, name TEXT, type INTEGER, n INTEGER NOT NULL DEFAULT 0, img TEXT)');
       this.sql.exec('CREATE INDEX IF NOT EXISTS items_n ON items(n DESC)');
@@ -146,18 +154,26 @@ export class Hub extends DurableObject {
   count() { return this.kv('npost') || 0; }
   bump(posts, items) { this.kv('npost', this.count() + posts); this.kv('nitems', (this.kv('nitems') || 0) + items); }
 
+  // the feed fills itself all the time, as fast as Roblox lets it (the pace adapts to Roblox's 429 answers)
   async alarm() {
-    try { await this.refill(100); } finally { await this.ctx.storage.setAlarm(Date.now() + REFILL_EVERY); }
+    let next = REFILL_EVERY;
+    try { const r = await this.refill(); next = r && r.slow ? 30000 : 4000; }
+    finally { await this.ctx.storage.setAlarm(Date.now() + next); }
   }
 
   refill(want) {
     if (!this.filling) this.filling = this.doRefill(want).finally(() => { this.filling = null; });
     return this.filling;
   }
-  async doRefill(want) {
+  async doRefill(wantIn) {
+    const t0 = Date.now();
+    NET.req = 0; NET.r429 = 0;
+    let conc = this.kv('conc') || 8;
+    // players per run grow with the pace, but one run stays well under Cloudflare's request limit
+    const want = wantIn || Math.min(220, conc * 8);
     // 1. players: newest members of a few big public groups, walking further back each time
     const cur = this.kv('cursors') || {};
-    const groups = GROUPS.slice().sort(() => Math.random() - .5).slice(0, 4);
+    const groups = GROUPS.slice().sort(() => Math.random() - .5).slice(0, Math.min(GROUPS.length, Math.ceil(want / 70) + 2));
     let users = [];
     await Promise.all(groups.map(async g => {
       const c = cur[g] || '';
@@ -169,25 +185,32 @@ export class Hub extends DurableObject {
     this.kv('cursors', cur);
     // only the players just found are looked up, not the whole table
     const have = new Set();
-    const ids = [...new Set(users.map(u => 'look-' + u.userId))];
-    for (let i = 0; i < ids.length; i += 90) {
-      const ch = ids.slice(i, i + 90);
-      for (const r of this.sql.exec(`SELECT uid FROM posts WHERE id IN (${ch.map(() => '?').join(',')})`, ...ch).toArray()) have.add(r.uid);
+    const uidsAll = [...new Set(users.map(u => String(u.userId)))];
+    for (let i = 0; i < uidsAll.length; i += 90) {
+      const ch = uidsAll.slice(i, i + 90);
+      for (const r of this.sql.exec(`SELECT uid FROM seen WHERE uid IN (${ch.map(() => '?').join(',')})`, ...ch).toArray()) have.add(r.uid);
+      const lk = ch.map(u => 'look-' + u);
+      for (const r of this.sql.exec(`SELECT uid FROM posts WHERE id IN (${lk.map(() => '?').join(',')})`, ...lk).toArray()) have.add(r.uid);
     }
-    users = users.filter(u => !have.has(String(u.userId))).sort(() => Math.random() - .5).slice(0, want * 2);
+    const seenU = new Set();
+    users = users.filter(u => { const k = String(u.userId); if (have.has(k) || seenU.has(k)) return false; seenU.add(k); return true; }).sort(() => Math.random() - .5).slice(0, want);
+    for (const u of users) this.sql.exec('INSERT OR IGNORE INTO seen (uid) VALUES (?)', String(u.userId));
 
-    // 2. what each of them wears right now; default free avatars are left out
-    const fresh = [];
-    await pool(users, 8, async u => {
-      if (fresh.length >= want) return;
-      const a = await roblox('avatar', `/v2/avatar/users/${u.userId}/avatar`);
-      if (!a || (a.assets || []).filter(x => DRESSED.has(x.assetType.id)).length < 3) return;
-      fresh.push({u, a});
+    // 2. what each of them wears right now (default free avatars are left out), and all their saved outfits
+    const fresh = [], fits = [];
+    await pool(users, conc, async u => {
+      const [a, o] = await Promise.all([
+        roblox('avatar', `/v2/avatar/users/${u.userId}/avatar`),
+        roblox('avatar', `/v2/avatar/users/${u.userId}/outfits?itemsPerPage=50&isEditable=true`)
+      ]);
+      if (a && (a.assets || []).filter(x => DRESSED.has(x.assetType.id)).length >= 3) fresh.push({u, a});
+      for (const f of (o && o.data) || []) if (f.id && f.name && f.isEditable !== false) fits.push({u, f});
     });
 
     // 3. pictures, asked for in bulk
     const uids = fresh.map(x => String(x.u.userId));
-    const [bodies, heads] = await Promise.all([thumbs('body', uids, '420x420'), thumbs('head', uids, '150x150')]);
+    const headIds = [...new Set([...uids, ...fits.map(x => String(x.u.userId))])];
+    const [bodies, heads, fitPics] = await Promise.all([thumbs('body', uids, '420x420'), thumbs('head', headIds, '150x150'), thumbs('outfit', fits.map(x => String(x.f.id)), '420x420')]);
     const shownOf = a => (a.assets || []).slice().sort((x, y) => {
       const i = SHOWN.indexOf(x.assetType.id), j = SHOWN.indexOf(y.assetType.id);
       return (i < 0 ? 99 : i) - (j < 0 ? 99 : j);
@@ -211,21 +234,42 @@ export class Hub extends DurableObject {
       this.wearing('look-' + uid, a, sh.map(x => ({id: String(x.id), img: icons[String(x.id)] || null})), rnd);
       if (bodies[uid]) { addP++; addI += (a.assets || []).length; }
     }
+    // saved outfits: a picture and a name; what they're made of is fetched when someone opens one
+    for (const {u, f} of fits) {
+      const uid = String(u.userId), id = String(f.id), rnd = Math.floor(Math.random() * 1e6), tags = ' ' + String(f.name).toLowerCase() + ' ';
+      this.sql.exec(`INSERT OR IGNORE INTO posts (id, uid, user, dn, ver, type, n, top, img, head, icons, avatar, rnd, created, pic, tags, kind, name)
+        VALUES (?, ?, ?, ?, ?, '', 0, NULL, ?, ?, '[]', NULL, ?, ?, ?, ?, 'fit', ?)`,
+        id, uid, u.username, u.displayName || u.username, u.hasVerifiedBadge ? 1 : 0, fitPics[id] || null, heads[uid] || null, rnd, now, fitPics[id] ? now : 0, tags, String(f.name).slice(0, 80));
+      for (const [k, sc] of stylesOf(tags)) this.sql.exec('INSERT OR REPLACE INTO styles (style, id, sc, rnd) VALUES (?, ?, ?, ?)', k, id, sc, rnd);
+      if (fitPics[id]) addP++;
+    }
     this.bump(addP, addI);
 
     // 4. Roblox picture links expire after about 30 days: the oldest ones (and missing ones) are renewed
-    const old = this.sql.exec('SELECT uid, img FROM posts WHERE pic < ? ORDER BY pic LIMIT 500', now - 20 * 864e5).toArray();
+    const old = this.sql.exec('SELECT id, uid, img, kind FROM posts WHERE pic < ? ORDER BY pic LIMIT 400', now - 20 * 864e5).toArray();
     if (old.length) {
-      const b = await thumbs('body', old.map(r => r.uid), '420x420');
-      let got = 0, items = 0;
+      const looks = old.filter(r => r.kind !== 'fit'), fitsOld = old.filter(r => r.kind === 'fit');
+      const [b, fb] = await Promise.all([thumbs('body', looks.map(r => r.uid), '420x420'), thumbs('outfit', fitsOld.map(r => r.id), '420x420')]);
+      let got = 0;
       for (const r of old) {
-        if (b[r.uid]) { this.sql.exec('UPDATE posts SET img = ?, pic = ? WHERE uid = ?', b[r.uid], now, r.uid); if (!r.img) got++; }
-        else this.sql.exec('UPDATE posts SET pic = ? WHERE uid = ?', now - 19 * 864e5, r.uid);
+        const img = r.kind === 'fit' ? fb[r.id] : b[r.uid];
+        // a picture still being drawn by Roblox is asked for again in a few hours
+        if (img) { this.sql.exec('UPDATE posts SET img = ?, pic = ? WHERE id = ?', img, now, r.id); if (!r.img) got++; }
+        else this.sql.exec('UPDATE posts SET pic = ? WHERE id = ?', r.img ? now - 19 * 864e5 : now - 20 * 864e5 + 3 * 36e5, r.id);
       }
       if (got) this.bump(got, 0);
     }
-    this.trending();
-    return fresh.length;
+    if (now - (this.kv('trendT') || 0) > 10 * 60e3) { this.kv('trendT', now); this.trending(); }
+    // the pace for next time: slower after many 429s, a little faster otherwise
+    const ratio = NET.r429 / Math.max(1, NET.req), made = fresh.length + fits.length;
+    conc = ratio > 0.08 ? Math.max(2, Math.floor(conc / 2)) : made ? Math.min(40, conc + 2) : conc;
+    this.kv('conc', conc);
+    const run = {t: now, ms: Date.now() - t0, users: users.length, looks: fresh.length, fits: fits.length, req: NET.req, r429: NET.r429, conc};
+    this.kv('lastRun', run);
+    const hr = this.kv('hour') || {t: now, n: 0};
+    if (now - hr.t > 36e5) { hr.t = now; hr.n = 0; }
+    hr.n += made; this.kv('hour', hr);
+    return {made, slow: ratio > 0.08 || !users.length};
   }
 
   // the items worn most across the feed, with their pictures
@@ -241,7 +285,7 @@ export class Hub extends DurableObject {
   }
 
   post(r) {
-    return {id: r.id, uid: r.uid, user: r.user, dn: r.dn, ver: !!r.ver, type: r.type, n: r.n, top: r.top, img: r.img, head: r.head,
+    return {id: r.id, kind: r.kind || 'look', name: r.name || undefined, uid: r.uid, user: r.user, dn: r.dn, ver: !!r.ver, type: r.type, n: r.n, top: r.top, img: r.img, head: r.head,
       icons: JSON.parse(r.icons || '[]'), avatar: JSON.parse(r.avatar || 'null'), likes: r.likes || 0, created: r.created};
   }
 
@@ -264,7 +308,7 @@ export class Hub extends DurableObject {
         return json({posts: out, next: rows.length === limit ? offset + limit : null});
       }
       const seed = Math.abs(+q.get('seed') || 1) % 1000003;
-      const cols = `p.id, p.uid, p.user, p.dn, p.ver, p.type, p.n, p.top, p.img, p.head, p.icons, p.avatar, p.created, IFNULL(c.n, 0) AS likes`;
+      const cols = `p.id, p.kind, p.name, p.uid, p.user, p.dn, p.ver, p.type, p.n, p.top, p.img, p.head, p.icons, p.avatar, p.created, IFNULL(c.n, 0) AS likes`;
       const out = rows => rows.map(r => this.post(r));
       // everyone wearing one catalog item
       const item = q.get('item');
@@ -377,7 +421,8 @@ export class Hub extends DurableObject {
       const likes = this.sql.exec('SELECT IFNULL(SUM(n), 0) AS s FROM counts').one().s;
       const items = this.kv('nitems') || 0;
       const heads = this.sql.exec('SELECT user, head FROM posts WHERE rnd >= ? AND head IS NOT NULL ORDER BY rnd LIMIT 40', Math.floor(Math.random() * 9e5)).toArray();
-      return json({posts, likes, items, heads});
+      const run = this.kv('lastRun'), hour = this.kv('hour');
+      return json({posts, likes, items, heads, run, perHour: hour ? Math.round(hour.n / Math.max(1, (Date.now() - hour.t) / 36e5)) : 0});
     }
 
     return json({error: 'not found'}, 404);

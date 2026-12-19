@@ -1,11 +1,26 @@
-/* ================= catalog: the items players wear most, and the looks with each ================= */
-const CTABS = [
-  {k:'all', label:'All', t:'2,8,11,12,18,41,42,43,44,45,46,47,64,65,66,67,68,69,72'}, {k:'hats', label:'Hats', t:'8'}, {k:'hair', label:'Hair', t:'41'},
-  {k:'face', label:'Face', t:'42,18'}, {k:'heads', label:'Heads', t:'79'}, {k:'neck', label:'Neck', t:'43'},
-  {k:'back', label:'Back', t:'46'}, {k:'front', label:'Front', t:'45'}, {k:'shoulder', label:'Shoulder', t:'44'},
-  {k:'waist', label:'Waist', t:'47'}, {k:'cloth', label:'Clothing', t:'2,11,12,64,65,66,67,68,69,72'}
+/* ================= catalog: Roblox's own marketplace, and the looks with each item ================= */
+// The lists come straight from the Roblox catalog (through this site's proxy, which keeps them for an hour,
+// so everyone shares the same answers). Clicking an item shows the looks in Explore that wear it.
+const CCATS = [
+  {k:'all', label:'All', q:'Category=1'},
+  {k:'acc', label:'Accessories', q:'Category=11'},
+  {k:'cloth', label:'Clothing', q:'Category=3'},
+  {k:'hair', label:'Hair', q:'Category=11&Keyword=hair'},
+  {k:'hats', label:'Hats', q:'Category=11&Keyword=hat'},
+  {k:'face', label:'Faces', q:'Category=11&Keyword=face'},
+  {k:'shoes', label:'Shoes', q:'Category=3&Keyword=shoes'},
+  {k:'body', label:'Heads & bodies', q:'Category=4'},
+  {k:'anim', label:'Animations', q:'Category=12'}
 ];
-const CAT = {tab:'all', items:[], next:0, busy:false, tok:0, item:null, posts:[], pnext:0, pbusy:false};
+const CSORTS = [
+  {k:'best', label:'Bestselling', q:'SortType=2&SortAggregation=3'},
+  {k:'rel', label:'Recommended', q:'SortType=0'},
+  {k:'fav', label:'Most favorited', q:'SortType=1&SortAggregation=5'},
+  {k:'new', label:'Newest', q:'SortType=3'},
+  {k:'low', label:'Price: low to high', q:'SortType=4'},
+  {k:'high', label:'Price: high to low', q:'SortType=5'}
+];
+const CAT = {cat:'all', sort:'best', kw:'', free:false, cursor:'', more:true, busy:false, tok:0, map:{}, shown:0, item:null, posts:[], pnext:0, pbusy:false, ptok:0};
 
 function openCatalog(){
   S.token++; S.mode = 'catalog'; S.user = null; S.view = [];
@@ -14,125 +29,132 @@ function openCatalog(){
   go('/catalog'); document.title = 'Catalog · Outfit Loader';
   scrollTo({top:0, behavior: reduced ? 'auto' : 'smooth'});
   drawCtabs();
-  if(!FAPI){ $('#cgrid').innerHTML = `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>The catalog lives on the website</h3><p>Open Outfit Loader at its web address to see what players wear the most.</p></div>`; return; }
-  if(!CAT.items.length) loadCat(true);
+  if(!CAT.shown) loadCat(true);
 }
 function drawCtabs(){
-  $('#ctabs').innerHTML = CTABS.map(t => `<button class="ctab rp ${t.k === CAT.tab ? 'on' : ''}" data-ctab="${t.k}" role="tab" aria-selected="${t.k === CAT.tab}">${t.label}</button>`).join('') + `<span class="csp"></span><button class="ctab cfree rp ${CAT.free ? 'on' : ''}" data-cfree aria-pressed="${!!CAT.free}">${CAT.free ? 'Free items shown' : 'Show free items'}</button>`;
+  $('#ctabs').innerHTML = CCATS.map(t => `<button class="ctab rp ${t.k === CAT.cat ? 'on' : ''}" data-ctab="${t.k}" role="tab" aria-selected="${t.k === CAT.cat}">${t.label}</button>`).join('');
+  const bar = $('#ctools');
+  if(bar) bar.innerHTML = `<form class="csearch" id="catSearch">${ic('search')}<input id="catKw" type="search" placeholder="Search the catalog" value="${esc(CAT.kw)}" autocomplete="off" enterkeyhint="search"></form>
+    <label class="csort">${ic('sort')}<select id="catSort" aria-label="Sort">${CSORTS.map(s => `<option value="${s.k}" ${s.k === CAT.sort ? 'selected' : ''}>${s.label}</option>`).join('')}</select></label>
+    <button class="ctab cfree rp ${CAT.free ? 'on' : ''}" data-cfree aria-pressed="${CAT.free}">${CAT.free ? 'Free items shown' : 'Show free items'}</button>`;
 }
+function catPrice(it){
+  const lim = (it.itemRestrictions || []).some(r => /Limited|Collectible/.test(r)) && it.lowestResalePrice > 0;
+  if(lim) return {txt:`R$ ${fmt(it.lowestResalePrice)}`, cls:'lim'};
+  if(it.priceStatus === 'Free' || it.price === 0) return {txt:'Free', cls:''};
+  if(it.priceStatus === 'Off Sale' || it.price == null) return {txt:'Off sale', cls:'off'};
+  return {txt:`R$ ${fmt(it.lowestPrice || it.price)}`, cls:''};
+}
+const catKey = it => (it.itemType === 'Bundle' ? 'b' : '') + it.id;
 function catTile(it, i){
-  return `<button class="ctile" data-citem="${esc(it.aid)}" style="--d:${(i % 20) * 30}ms" title="${esc(it.name)}">
-    <span class="crank">#${i + 1}</span>
-    <div class="cimg" data-cpic="${esc(it.aid)}">${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : '<div class="sk"></div>'}</div>
+  const k = catKey(it), p = catPrice(it);
+  return `<button class="ctile" data-citem="${esc(k)}" style="--d:${(i % 30) * 25}ms" title="${esc(it.name)}">
+    ${it.itemType === 'Bundle' ? '<span class="crank cb">Bundle</span>' : ''}
+    <div class="cimg" data-cpic="${esc(k)}"><div class="sk"></div></div>
     <div class="cname">${esc(it.name)}</div>
-    <div class="cmeta"><span>${pl(it.n, 'player')}</span><b class="cpr" data-cpr="${esc(it.aid)}"></b></div></button>`;
+    <div class="cby">by ${esc(it.creatorName || 'Roblox')}${it.creatorHasVerifiedBadge ? VER : ''}</div>
+    <div class="cmeta"><b class="cpr ${p.cls}">${p.txt}</b><span>${it.favoriteCount ? '♥ ' + fmtShort(it.favoriteCount) : ''}</span></div></button>`;
+}
+function catQuery(){
+  const c = CCATS.find(x => x.k === CAT.cat), s = CSORTS.find(x => x.k === CAT.sort);
+  let q = `${c.q}&${s.q}&Limit=30&salesTypeFilter=1`;
+  if(CAT.kw) q = q.replace(/&?Keyword=[^&]*/, '') + '&Keyword=' + encodeURIComponent(CAT.kw);
+  if(!CAT.free) q += '&MinPrice=1';
+  if(CAT.cursor) q += '&Cursor=' + encodeURIComponent(CAT.cursor);
+  return '/v1/search/items/details?' + q;
 }
 async function loadCat(reset){
-  if(CAT.busy || (!reset && CAT.next === null)) return;
-  if(reset){ CAT.tok++; CAT.items = []; CAT.next = 0; $('#cgrid').innerHTML = Array.from({length:12}, (_, i) => `<div class="ctile skc" style="--d:${i * 30}ms"><div class="cimg"><div class="sk"></div></div><div class="skl" style="width:70%"></div></div>`).join(''); }
+  if(CAT.busy || (!reset && !CAT.more)) return;
+  if(reset){
+    CAT.tok++; CAT.cursor = ''; CAT.more = true; CAT.shown = 0;
+    $('#cgrid').innerHTML = Array.from({length:12}, (_, i) => `<div class="ctile skc" style="--d:${i * 30}ms"><div class="cimg"><div class="sk"></div></div><div class="skl" style="width:70%"></div></div>`).join('');
+    $('#cmore').innerHTML = '';
+  }
   CAT.busy = true;
-  const tok = CAT.tok, tab = CTABS.find(t => t.k === CAT.tab);
+  const tok = CAT.tok;
   let got = null;
-  try{ const r = await fetch(`/api/items?t=${tab.t}&offset=${CAT.next}&limit=40${CAT.free ? '&free=1' : ''}`); if(r.ok) got = await r.json(); }catch{}
+  try{ got = await rb('catalog', catQuery()); }catch{}
   CAT.busy = false;
   if(tok !== CAT.tok || S.mode !== 'catalog') return;
   $$('#cgrid .skc').forEach(x => x.remove());
-  if(!got){ $('#cmore').innerHTML = `<div class="fend">The catalog didn’t load.&nbsp;<button class="lnk" data-cmore>Try again</button></div>`; return; }
-  const base = $$('#cgrid .ctile:not(.gone):not(.skc)').length, list = (got.items || []).filter(it => CAT.free || it.price == null || it.price > 0);
-  CAT.items.push(...list); CAT.next = got.next;
-  $('#cgrid').insertAdjacentHTML('beforeend', list.map((it, i) => catTile(it, base + i)).join(''));
-  if(!CAT.items.length) $('#cgrid').innerHTML = `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>Nothing here yet</h3><p>New players are added to Explore every few minutes. Check back soon.</p></div>`;
-  $('#cmore').innerHTML = CAT.next !== null ? '<div class="spin-row"><span class="spin"></span></div>' : '';
-  $('#catStat').innerHTML = CAT.items.length ? `<b>${fmt(CAT.items.reduce((a, x) => a + x.n, 0))}</b><span>times worn, top ${pl(CAT.items.length, 'item')}</span>` : '';
-  catPics(list);
+  if(!got){ $('#cmore').innerHTML = `<div class="fend">The Roblox catalog didn’t answer.&nbsp;<button class="lnk" data-cmore>Try again</button></div>`; return; }
+  const seen = new Set($$('#cgrid [data-citem]').map(x => x.dataset.citem));
+  const list = (got.data || []).filter(it => it && it.id && !seen.has(catKey(it)));
+  for(const it of list) CAT.map[catKey(it)] = it;
+  CAT.cursor = got.nextPageCursor || ''; CAT.more = !!got.nextPageCursor;
+  $('#cgrid').insertAdjacentHTML('beforeend', list.map((it, i) => catTile(it, CAT.shown + i)).join(''));
+  CAT.shown += list.length;
+  if(!CAT.shown) $('#cgrid').innerHTML = `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>Nothing found</h3><p>Try another word or category.</p></div>`;
+  $('#cmore').innerHTML = CAT.more ? '<div class="spin-row"><span class="spin"></span></div>' : '';
+  // pictures: items and bundles are asked for separately, 100 at a time
+  const as = list.filter(it => it.itemType !== 'Bundle').map(it => String(it.id)), bs = list.filter(it => it.itemType === 'Bundle').map(it => String(it.id));
+  const paint = (r, pre) => { for(const id in r){ const el = document.querySelector(`[data-cpic="${pre}${CSS.escape(id)}"]`); if(el) el.innerHTML = r[id] ? `<img src="${esc(r[id])}" alt="" loading="lazy">` : ic('none'); } };
+  if(as.length) thumbs('asset', as, '150x150').then(r => paint(r, '')).catch(() => {});
+  if(bs.length) thumbs('bundle', bs, '150x150').then(r => paint(r, 'b')).catch(() => {});
 }
-// pictures the feed didn't have yet are fetched once and given back to the server for everyone
-function catPics(list){
-  const miss = list.filter(it => !it.img).map(it => it.aid);
-  if(miss.length) thumbs('asset', miss, '150x150').then(r => {
-    const keep = {};
-    for(const id of miss){
-      const el = document.querySelector(`[data-cpic="${CSS.escape(id)}"]`);
-      if(r[id]){ keep[id] = r[id]; const it = CAT.items.find(x => x.aid === id); if(it) it.img = r[id]; }
-      if(el) el.innerHTML = r[id] ? `<img src="${esc(r[id])}" alt="">` : ic('none');
-    }
-    if(Object.keys(keep).length) fetch('/api/item-pic', {method:'POST', body:JSON.stringify({pics:keep})}).catch(() => {});
-  }).catch(() => {});
-  // prices, a few at a time and only for tiles you can see
-  list.forEach(it => { const el = document.querySelector(`[data-cpr="${CSS.escape(it.aid)}"]`); if(el && catIO) catIO.observe(el); });
-}
-const catIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => {
-  for(const e of es){
-    if(!e.isIntersecting) continue;
-    catIO.unobserve(e.target);
-    const el = e.target, id = el.dataset.cpr;
-    getCat(id, true).then(c => {
-      if(!c) return;
-      const p = priceOf(c, 8);
-      el.textContent = p.val ? p.txt.replace('from ', '') : p.txt === 'Free' ? 'Free' : '';
-      el.className = 'cpr ' + p.cls;
-      // heads are sold only inside bundles, so their own price says nothing
-      const it = CAT.items.find(x => x.aid === id); if(it && it.type === 79) return;
-      reportPrice(id, p.val);
-      // a free or default item is not what anyone looks for here: it steps out of the list
-      if(!p.val && !CAT.free){ const t = el.closest('.ctile'); if(t){ t.classList.add('gone'); setTimeout(() => { t.remove(); rerank(); }, reduced ? 0 : 380); } }
-    }).catch(() => {});
-  }
-}, {rootMargin:'200px'}) : null;
 
-const PRQ = {};
-function reportPrice(id, v){
-  PRQ[id] = Math.round(v || 0); clearTimeout(PRQ.t);
-  PRQ.t = setTimeout(() => { const prices = {}; for(const k in PRQ) if(k !== 't'){ prices[k] = PRQ[k]; delete PRQ[k]; } if(FAPI) fetch('/api/item-pic', {method:'POST', body:JSON.stringify({prices})}).catch(() => {}); }, 1500);
-}
-function rerank(){
-  const left = $$('#cgrid .ctile:not(.gone):not(.skc)');
-  left.forEach((t, i) => { const r = t.querySelector('.crank'); if(r) r.textContent = '#' + (i + 1); });
-  // the list keeps itself full when free items step out
-  if(left.length < 16 && CAT.next !== null && S.mode === 'catalog') loadCat(false);
-  else if(!left.length && CAT.next === null && !$('#cgrid .ecard')) $('#cgrid').innerHTML = `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>Only free items here so far</h3><p><button class="lnk" data-cfree>Show free items</button></p></div>`;
-}
-async function openCatItem(aid){
+/* ---------- one item ---------- */
+async function openCatItem(key){
+  key = String(key);
+  const bundle = key[0] === 'b', id = key.replace(/^b/, '');
   S.token++; S.mode = 'catalog'; S.user = null;
   closeDrop();
   vt(() => { showView('catalog'); $('#catList').classList.add('hide'); $('#catItem').classList.remove('hide'); });
-  go('/catalog/' + aid);
+  go('/catalog/' + key);
   scrollTo({top:0, behavior: reduced ? 'auto' : 'smooth'});
-  const known = CAT.items.find(x => x.aid === aid);
-  CAT.item = known || {aid, name:'Item', n:0};
-  CAT.posts = []; CAT.pnext = 0; S.view = CAT.posts; CAT.ptok = (CAT.ptok || 0) + 1;
+  const it = CAT.map[key];
+  CAT.item = {key, id, bundle, name: it ? it.name : 'Item', it};
+  CAT.posts = []; CAT.pnext = 0; S.view = CAT.posts; CAT.ptok++;
   drawCatHead();
   $('#cfeed').innerHTML = feedSkeletonCards(6); $('#cfmore').innerHTML = '';
-  if(!known && FAPI) fetch('/api/item?id=' + aid).then(r => r.ok ? r.json() : null).then(it => { if(it && CAT.item.aid === aid){ CAT.item = it; drawCatHead(); } }).catch(() => {});
-  // the name and picture also come from Roblox, for items not in the list
-  getCat(aid, false).then(c => { if(CAT.item.aid !== aid || !c) return; if(c.name && CAT.item.name === 'Item') CAT.item.name = c.name; CAT.item.price = priceOf(c, c.assetType); drawCatHead(); }).catch(() => {});
-  if(!CAT.item.img) thumbs('asset', [aid], '420x420').then(r => { if(r[aid] && CAT.item.aid === aid){ CAT.item.big = r[aid]; drawCatHead(); } }).catch(() => {});
-  else thumbs('asset', [aid], '420x420').then(r => { if(r[aid] && CAT.item.aid === aid){ CAT.item.big = r[aid]; const im = $('#cihead .ciimg img'); if(im) im.src = r[aid]; } }).catch(() => {});
+  thumbs(bundle ? 'bundle' : 'asset', [id], '420x420').then(r => { if(CAT.item.key === key && r[id]){ CAT.item.big = r[id]; drawCatHead(); } }).catch(() => {});
+  // opened from a link: the details come from Roblox
+  if(!it){
+    try{
+      if(bundle){ const b = await rb('catalog', `/v1/bundles/${id}/details`); if(b && CAT.item.key === key){ CAT.item.it = {id, itemType:'Bundle', name:b.name, creatorName:b.creator && b.creator.name, price:b.product && b.product.priceInRobux, priceStatus:b.product && b.product.isFree ? 'Free' : (b.product && !b.product.isForSale ? 'Off Sale' : ''), bundledItems:(b.items || []).map(x => ({id:x.id, type:x.type, name:x.name}))}; CAT.item.name = b.name; } }
+      else { const c = await getCat(id, false); if(c && CAT.item.key === key){ const p = priceOf(c, c.assetType); CAT.item.it = {id, itemType:'Asset', name:c.name, creatorName:c.creator, assetType:c.assetType, ptxt:p}; CAT.item.name = c.name || 'Item'; } }
+    }catch{}
+    if(CAT.item.key === key) drawCatHead();
+  }
   loadCatPosts();
 }
 function drawCatHead(){
-  const it = CAT.item, img = it.big || it.img;
-  document.title = `${it.name} · Catalog · Outfit Loader`;
+  const c = CAT.item, it = c.it || {}, img = c.big;
+  document.title = `${c.name} · Catalog · Outfit Loader`;
+  const p = it.ptxt || (it.id ? catPrice(it) : null);
+  const kind = c.bundle ? 'Bundle' : (AT[it.assetType] || 'Item');
   $('#cihead').innerHTML = `
-    <button class="cback rp" data-nav="catalog">${ic('chevL')}All items</button>
+    <button class="cback rp" data-nav="catalog">${ic('chevL')}Catalog</button>
     <div class="cihero">
       <div class="ciimg">${img ? `<img src="${esc(img)}" alt="">` : '<div class="sk"></div>'}</div>
       <div class="citext">
-        <span class="hbadge">${esc(AT[it.type] || 'Item')}</span>
-        <h1>${esc(it.name)}</h1>
+        <span class="hbadge">${esc(kind)}</span>
+        <h1>${esc(c.name)}</h1>
+        ${it.creatorName ? `<div class="ciby">by ${esc(it.creatorName)}${it.creatorHasVerifiedBadge ? VER : ''}</div>` : ''}
         <div class="cifacts">
-          <div><b>${it.price ? esc(it.price.txt) : '…'}</b><span>price</span></div>
-          <div><b>${it.n ? fmt(it.n) : '…'}</b><span>${it.n === 1 ? 'player wears it' : 'players wear it'}</span></div>
+          <div><b class="${p ? p.cls : ''}">${p ? esc(p.txt) : '…'}</b><span>price</span></div>
+          ${it.favoriteCount ? `<div><b>${fmtShort(it.favoriteCount)}</b><span>favorites</span></div>` : ''}
+          <div><b id="ciLooks">…</b><span>looks in Explore</span></div>
         </div>
-        <a class="btnp rp" href="https://www.roblox.com/catalog/${esc(it.aid)}" target="_blank" rel="noopener">${ic('ext')}Open on Roblox</a>
+        <a class="btnp rp" href="https://www.roblox.com/${c.bundle ? 'bundles' : 'catalog'}/${esc(c.id)}" target="_blank" rel="noopener">${ic('ext')}Open on Roblox</a>
       </div>
     </div>
-    <h2 class="cititle">Looks with this item</h2>`;
+    <h2 class="cititle">Looks with this ${c.bundle ? 'bundle' : 'item'}</h2>`;
+}
+// which item to look for in the feed: the item itself, or the most telling part of a bundle
+function lookFor(){
+  const c = CAT.item;
+  if(!c.bundle) return c.id;
+  const parts = ((c.it && c.it.bundledItems) || []).filter(x => x.type === 'Asset');
+  const pick = parts.find(x => x.assetType === 79) || parts.find(x => [70, 71].includes(x.assetType)) || parts.find(x => ![27, 28, 29, 30, 31, 78].includes(x.assetType)) || parts[0];
+  return pick ? String(pick.id) : null;
 }
 async function loadCatPosts(){
-  if(CAT.pbusy || CAT.pnext === null || !FAPI) return;
+  if(CAT.pbusy || CAT.pnext === null) return;
+  const aid = lookFor();
+  if(!FAPI || !aid){ $$('#cfeed .skc').forEach(x => x.remove()); noLooks(); return; }
   CAT.pbusy = true;
-  const tok = CAT.ptok, aid = CAT.item.aid;
+  const tok = CAT.ptok;
   let got = null;
   try{ const r = await fetch(`/api/feed?item=${encodeURIComponent(aid)}&offset=${CAT.pnext}&limit=20`); if(r.ok) got = await r.json(); }catch{}
   CAT.pbusy = false;
@@ -150,8 +172,13 @@ async function loadCatPosts(){
   const grid = $('#cfeed');
   grid.insertAdjacentHTML('beforeend', list.map((o, i) => postHtml(o, base + i)).join(''));
   reveal(grid); observeLikes(grid);
-  if(!CAT.posts.length) grid.innerHTML = `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>No looks with this item yet</h3><p>Nobody in Explore wears it right now. New players are added every few minutes.</p></div>`;
+  const n = $('#ciLooks'); if(n) n.textContent = CAT.pnext === null ? fmt(CAT.posts.length) : fmt(CAT.posts.length) + '+';
+  if(!CAT.posts.length) noLooks();
   $('#cfmore').innerHTML = CAT.pnext !== null ? '<div class="spin-row"><span class="spin"></span></div>' : '';
+}
+function noLooks(){
+  const n = $('#ciLooks'); if(n) n.textContent = '0';
+  $('#cfeed').innerHTML = `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>No looks with it yet</h3><p>Nobody in Explore wears this right now. Explore keeps growing all the time, so check back later.</p></div>`;
 }
 const catMoreIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => {
   if(!es.some(e => e.isIntersecting) || S.mode !== 'catalog') return;
@@ -162,10 +189,12 @@ if(catMoreIO){ catMoreIO.observe($('#cmore')); catMoreIO.observe($('#cfmore')); 
 document.addEventListener('click', e => {
   const t = e.target;
   const tb = t.closest('[data-ctab]');
-  if(tb){ e.stopPropagation(); if(tb.dataset.ctab !== CAT.tab){ CAT.tab = tb.dataset.ctab; drawCtabs(); loadCat(true); } return; }
+  if(tb){ e.stopPropagation(); if(tb.dataset.ctab !== CAT.cat){ CAT.cat = tb.dataset.ctab; drawCtabs(); loadCat(true); } return; }
   const ci = t.closest('[data-citem]');
   if(ci){ e.stopPropagation(); e.preventDefault(); openCatItem(ci.dataset.citem); return; }
   if(t.closest('[data-cfree]')){ e.stopPropagation(); CAT.free = !CAT.free; drawCtabs(); loadCat(true); return; }
   if(t.closest('[data-cmore]')){ e.stopPropagation(); loadCat(false); return; }
   if(t.closest('[data-cpmore]')){ e.stopPropagation(); loadCatPosts(); }
 }, true);
+document.addEventListener('change', e => { if(e.target.id === 'catSort'){ CAT.sort = e.target.value; loadCat(true); } });
+document.addEventListener('submit', e => { if(e.target.id === 'catSearch'){ e.preventDefault(); CAT.kw = $('#catKw').value.trim().slice(0, 50); $('#catKw').blur(); loadCat(true); } });

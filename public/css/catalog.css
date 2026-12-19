@@ -52,3 +52,21 @@ html.calm .ctile,html.calm .ciimg img{animation:none}
 .csp{flex:1 0 8px}
 .cfree.on{background:var(--chip);color:var(--text);border-color:color-mix(in srgb,var(--green) 55%,var(--div))}
 .ctile.gone{opacity:0;transform:scale(.9);transition:opacity .35s,transform .35s var(--out)}
+/* search, sort and the free switch above the categories */
+.ctools{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.csearch{flex:1 1 260px;display:flex;align-items:center;gap:8px;height:42px;padding:0 14px;border-radius:14px;background:var(--side);border:1px solid var(--div);transition:border-color .2s,box-shadow .2s}
+.csearch:focus-within{border-color:var(--primary);box-shadow:0 0 0 4px color-mix(in srgb,var(--primary) 18%,transparent)}
+.csearch .i{width:18px;height:18px;color:var(--sec);flex:none}
+.csearch input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:500 14.5px inherit;font-family:inherit}
+.csort{display:flex;align-items:center;gap:6px;height:42px;padding:0 6px 0 12px;border-radius:14px;background:var(--side);border:1px solid var(--div);color:var(--sec)}
+.csort .i{width:17px;height:17px}
+.csort select{background:none;border:0;outline:0;color:var(--text);font:600 13.5px inherit;font-family:inherit;padding:0 4px;cursor:pointer}
+.csort select option{background:var(--side);color:var(--text)}
+.ctools .cfree{height:42px;border-radius:14px}
+.cby,.ciby{font-size:12px;color:var(--sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-4px}
+.ciby{font-size:13.5px;margin:-6px 0 14px}
+.cby .vb,.ciby .vb{width:13px;height:13px;vertical-align:-2px;margin-left:3px}
+.crank.cb{background:color-mix(in srgb,var(--primary) 85%,#000);color:#fff}
+.cmeta b.cpr{flex:none}
+.cmeta span{text-align:right}
+@media(max-width:640px){.ctools .csearch{flex-basis:100%}.csort{flex:1}.csort select{flex:1}}

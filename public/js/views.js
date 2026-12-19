@@ -58,7 +58,7 @@ function handleRoute(){
   try{
     let m;
     if(r === '/settings'){ if(S.panel !== 'settings') openSettings(); }
-    else if((m = r.match(/^\/catalog(?:\/(\d+))?$/))){ if(S.panel) closePanel(); m[1] ? openCatItem(m[1]) : openCatalog(); }
+    else if((m = r.match(/^\/catalog(?:\/(b?\d+))?$/))){ if(S.panel) closePanel(); m[1] ? openCatItem(m[1]) : openCatalog(); }
     else if(r === '/saved'){ if(S.panel) closePanel(); if(S.mode !== 'favs') openFavs(); }
     else if((m = r.match(/^\/(?:u\/|@)(.+)$/))){
       if(S.panel) closePanel();
