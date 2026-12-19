@@ -198,9 +198,11 @@ export class Hub extends DurableObject {
 
     // 2. what each of them wears right now (default free avatars are left out), and all their saved outfits
     const fresh = [], fits = [];
+    let k = 0;
     await pool(users, conc, async u => {
+      // saved outfits give the most looks per request, so the current look (needed for the catalog) is asked for every other player only
       const [a, o] = await Promise.all([
-        roblox('avatar', `/v2/avatar/users/${u.userId}/avatar`),
+        k++ % 2 === 0 ? roblox('avatar', `/v2/avatar/users/${u.userId}/avatar`) : null,
         roblox('avatar', `/v2/avatar/users/${u.userId}/outfits?itemsPerPage=50&isEditable=true`)
       ]);
       if (a && (a.assets || []).filter(x => DRESSED.has(x.assetType.id)).length >= 3) fresh.push({u, a});
