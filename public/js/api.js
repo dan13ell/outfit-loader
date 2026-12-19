@@ -152,7 +152,8 @@ const TK = {
   head:{path:'users/avatar-headshot', param:'userIds'},
   body:{path:'users/avatar', param:'userIds'},
   group:{path:'groups/icons', param:'groupIds'},
-  game:{path:'games/icons', param:'universeIds'}
+  game:{path:'games/icons', param:'universeIds'},
+  bundle:{path:'bundles/thumbnails', param:'bundleIds'}
 };
 const thumbCache = {};
 async function thumbs(kind, ids, size, onChunk){
@@ -165,7 +166,7 @@ async function thumbs(kind, ids, size, onChunk){
     let pending = ch;
     for(let a = 0; a < 6 && pending.length; a++){
       if(a) await sleep(1200 * a);
-      const d = await rb('thumbnails', `/v1/${k.path}?${k.param}=${pending.join(',')}&size=${size}&format=Png&isCircular=false${k.extra || ''}`, {low: kind === 'asset' || kind === 'group' || kind === 'game'});
+      const d = await rb('thumbnails', `/v1/${k.path}?${k.param}=${pending.join(',')}&size=${size}&format=Png&isCircular=false${k.extra || ''}`, {low: kind === 'asset' || kind === 'group' || kind === 'game' || kind === 'bundle'});
       const next = [], got = {};
       for(const x of d.data || []){
         const id = String(x.targetId);

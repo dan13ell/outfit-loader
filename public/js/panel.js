@@ -165,33 +165,134 @@ async function drawOutfit(dir){
   const bc = d.bodyColor3s || {}, s = d.scale || {};
   $('#oSub').textContent = `${who ? '@' + who + ' · ' : ''}${d.playerAvatarType || ''} · ${pl(assets.length, 'item')}`;
   const scales = [['Height', s.height, .9, 1.05], ['Width', s.width, .7, 1], ['Head', s.head, .95, 1], ['Depth', s.depth, .7, 1], ['Proportions', s.proportion, 0, 1], ['Body type', s.bodyType, 0, 1]];
+  // sections first, so the panel fills at once; bundles fold their parts in a moment later
+  const secs = SECTIONS.map(x => ({...x, items:assets.filter(a => x.has(a.assetType.id))})).filter(x => x.items.length);
   $('#oBody').innerHTML = `
-    <div class="sec" style="border-top-width:1px;border-top-color:var(--div);padding-top:10px"><div class="value">${ic('tag')}<div><b id="oSum">R$ …</b><span id="oNote">Adding up item prices…</span></div></div></div>
-    <div class="sec"><div class="st"><span>Items</span><span class="c">${assets.length}</span></div>
-      ${assets.map((a, k) => `<a class="it" href="https://www.roblox.com/catalog/${a.id}" target="_blank" rel="noopener" data-asset="${a.id}" style="animation-delay:${Math.min(k, 20) * 30}ms">
-        <div class="th"><div class="sk"></div></div>
-        <div class="rb"><div class="nm">${esc(a.name)}</div><div class="ty">${esc(AT[a.assetType.id] || a.assetType.name)}</div></div>
-        <span class="pr off">…</span></a>`).join('') || '<div class="hint">This outfit has no items.</div>'}
+    <div class="osum" id="oSumBox">
+      <div class="osv">${ic('tag')}<div><b id="oSum">R$ …</b><span id="oNote">Adding up prices…</span></div></div>
+      <div class="obar" id="oBar"></div>
+      <div class="olg" id="oLeg">${secs.map(x => `<span data-k="${x.k}"><i style="background:${x.c}"></i>${x.label}<b>…</b></span>`).join('')}</div>
     </div>
+    ${secs.map(x => `<div class="sec isec" data-sec="${x.k}"><div class="st"><span><i class="sdot" style="background:${x.c}"></i>${x.label}</span><span class="c" data-sc="${x.k}">${pl(x.items.length, 'item')}</span></div>
+      <div class="igrid">${x.items.map((a, k) => itemTile(a, k)).join('')}</div></div>`).join('') || '<div class="sec"><div class="hint">This outfit has no items.</div></div>'}
     <div class="sec"><div class="st"><span>Body colors</span><span class="c">${esc(d.playerAvatarType || '')}</span></div>
       <div class="bodyc"><div id="oFig">${figure(bc, d.playerAvatarType)}</div>
         <div>${PARTS.map(([k, label]) => bc[k] ? `<button class="swr rp" data-copy="#${esc(bc[k])}" data-msg="Copied #${esc(bc[k])}" data-p="${k}"><i style="background:#${esc(bc[k])}"></i><span>${label}</span><code>#${esc(bc[k])}</code></button>` : '').join('')}</div></div></div>
     <div class="sec"><div class="st">Scales</div><div class="scl">${scales.map(([l, v, lo, hi]) => v == null ? '' : `<div><div class="lab"><span>${l}</span><b>${Math.round(v * 100)}%</b></div><div class="trk"><i style="--v:${Math.max(3, Math.min(100, (v - lo) / (hi - lo) * 100))}%"></i></div></div>`).join('')}</div></div>
     <div class="sec"><div class="st"><span>Studio code</span><button class="lnk" data-do="lua">Copy</button></div>
       <pre class="code">${esc(luaOf(o, d))}</pre><div class="cnote">Paste it into a Script in Roblox Studio to rebuild this exact avatar with HumanoidDescription.</div></div>`;
-  thumbs('asset', assets.map(a => a.id), '150x150').then(r => {
-    if(S.curId !== id) return;
-    for(const a of assets){ const el = document.querySelector(`.it[data-asset="${a.id}"] .th`); if(el) el.innerHTML = r[a.id] ? `<img src="${esc(r[a.id])}" alt="">` : ic('none'); }
-  }).catch(() => {});
-  let sum = 0, lim = 0;
-  await pool(assets, 4, async a => {
+  const live = () => S.curId === id && S.panel === 'outfit';
+  const pics = thumbs('asset', assets.map(a => a.id), '150x150').then(r => {
+    if(!live()) return r;
+    for(const a of assets) document.querySelectorAll(`#oBody [data-asset="${a.id}"] .th`).forEach(el => { el.innerHTML = r[a.id] ? `<img src="${esc(r[a.id])}" alt="">` : ic('none'); });
+    return r;
+  }).catch(() => ({}));
+  // body parts and animations that came in one bundle become one row with the bundle's price
+  const grp = await groupAssets(assets, false);
+  if(!live()) return;
+  const sec = $('#oBody [data-sec="body"] .igrid');
+  if(sec && grp.bundles.length){
+    for(const g of grp.bundles) for(const a of g.parts){ const t = sec.querySelector(`[data-asset="${a.id}"]`); if(t) t.remove(); }
+    sec.insertAdjacentHTML('afterbegin', grp.bundles.map((g, k) => bundleTile(g, k)).join(''));
+    const left = sec.querySelectorAll('.itile').length;
+    $('#oBody [data-sc="body"]').textContent = [grp.bundles.length ? pl(grp.bundles.length, 'bundle') : '', left ? pl(left, 'item') : ''].filter(Boolean).join(' · ');
+    pics.then(r => { if(!live()) return; for(const g of grp.bundles) for(const a of g.parts){ const el = document.querySelector(`#oBody .bparts [data-asset="${a.id}"] .th`); if(el && r[a.id]) el.innerHTML = `<img src="${esc(r[a.id])}" alt="">`; } });
+    thumbs('bundle', grp.bundles.filter(g => !g.loose).map(g => g.id), '150x150').then(r => {
+      if(!live()) return;
+      for(const g of grp.bundles){ const el = document.querySelector(`#oBody [data-bundle="${g.id}"] .th`); if(el && r[g.id]) el.innerHTML = `<img src="${esc(r[g.id])}" alt="">`; }
+    }).catch(() => {});
+  }
+  const per = {}; let sum = 0, lim = 0;
+  const add = (a, p) => { const k = secOf(a.assetType.id); per[k] = (per[k] || 0) + p.val; sum += p.val; if(p.lim) lim++; };
+  for(const g of grp.bundles) if(!g.loose) add(g.parts[0], g.price);
+  await pool(grp.rest.concat(grp.bundles.filter(g => g.loose).flatMap(g => g.parts)), 4, async a => {
     const p = priceOf(await getCat(a.id, false), a.assetType.id);
-    sum += p.val; if(p.lim) lim++;
-    if(S.curId !== id) return;
-    const el = document.querySelector(`.it[data-asset="${a.id}"] .pr`);
+    add(a, p);
+    if(!live()) return;
+    const el = document.querySelector(`#oBody [data-asset="${a.id}"] .pr`);
     if(el){ el.textContent = p.txt; el.className = 'pr ' + p.cls; }
+    if(p.lim){ const t = document.querySelector(`#oBody .itile[data-asset="${a.id}"]`); if(t) t.classList.add('islim'); }
   });
-  if(S.curId !== id || !$('#oNote')) return;
+  if(!live() || !$('#oNote')) return;
   countUp($('#oSum'), sum, n => `R$ ${fmt(n)}`, 1100);
-  $('#oNote').textContent = assets.length ? `Estimated price of the whole outfit${lim ? ` · ${lim} limited ${lim === 1 ? 'item' : 'items'} at the lowest resale price` : ''}. Off-sale items are not counted.` : 'Empty outfit.';
+  $('#oNote').textContent = assets.length ? `Estimated price of the whole outfit${lim ? ` · ${lim} limited at the lowest resale price` : ''}. Off-sale items aren’t counted.` : 'Empty outfit.';
+  $('#oBar').innerHTML = sum ? secs.filter(x => per[x.k]).map(x => `<i style="background:${x.c};--w:${(per[x.k] / sum * 100).toFixed(1)}%"></i>`).join('') : '';
+  $$('#oLeg [data-k]').forEach(el => { const v = per[el.dataset.k] || 0; el.querySelector('b').textContent = v ? 'R$ ' + fmtShort(v) : '—'; });
+}
+/* ================= items: sections, tiles and bundles ================= */
+const ANIMS = [48, 50, 51, 52, 53, 54, 55, 56, 61, 78];
+const SECTIONS = [
+  {k:'acc', label:'Accessories', c:'#4f8cff', has:t => [8, 41, 42, 43, 44, 45, 46, 47, 19].includes(t)},
+  {k:'cloth', label:'Clothing', c:'#5bd18b', has:t => [2, 11, 12, 64, 65, 66, 67, 68, 69, 70, 71, 72].includes(t)},
+  {k:'body', label:'Body & animations', c:'#f0b44c', has:t => [17, 18, 27, 28, 29, 30, 31, 76, 77, 79].includes(t) || ANIMS.includes(t)},
+];
+SECTIONS.push({k:'other', label:'Other', c:'#a98bff', has:t => !SECTIONS.slice(0, 3).some(x => x.has(t))});
+const secOf = t => (SECTIONS.find(x => x.has(t)) || SECTIONS[3]).k;
+function itemTile(a, k){
+  return `<a class="itile" href="https://www.roblox.com/catalog/${a.id}" target="_blank" rel="noopener" data-asset="${a.id}" style="--d:${Math.min(k, 16) * 28}ms" title="${esc(a.name)}">
+    <div class="th"><div class="sk"></div></div>
+    <div class="nm">${esc(a.name)}</div>
+    <div class="im"><span class="ty">${esc(AT[a.assetType.id] || a.assetType.name)}</span><span class="pr off">…</span></div></a>`;
+}
+function bundleTile(g, k){
+  const anim = g.parts.every(a => ANIMS.includes(a.assetType.id));
+  const kind = g.loose ? (anim ? 'Animations' : 'Body parts') : g.type === 'AnimationPack' || anim ? 'Animation pack' : g.type === 'DynamicHead' ? 'Head bundle' : g.type === 'Shoes' ? 'Shoes bundle' : 'Body bundle';
+  const href = g.loose ? '' : `href="https://www.roblox.com/bundles/${g.id}" target="_blank" rel="noopener"`;
+  return `<div class="btile" data-bundle="${esc(g.id)}" style="--d:${k * 40}ms">
+    <a class="bmain" ${href}>
+      <div class="th">${g.loose ? `<span class="bic">${ic(anim ? 'motion' : 'user')}</span>` : '<div class="sk"></div>'}</div>
+      <div class="rb"><div class="nm">${esc(g.loose ? kind : g.name)}</div><div class="ty"><span class="bchip">${g.loose ? 'Not from one bundle' : kind}</span>${pl(g.parts.length, anim ? 'animation' : 'part')}</div></div>
+      <span class="pr ${g.loose ? 'off' : g.price.cls}">${g.loose ? 'see parts' : g.price.txt}</span></a>
+    <button class="bexp rp" data-bexp aria-label="Show what’s inside" aria-expanded="false">${ic('chevD')}</button>
+    <div class="bparts"><div>${g.parts.map(a => `<a class="bp" href="https://www.roblox.com/catalog/${a.id}" target="_blank" rel="noopener" data-asset="${a.id}"><div class="th"><div class="sk"></div></div><span>${esc(AT[a.assetType.id] || a.assetType.name)}</span>${g.loose ? '<span class="pr off">…</span>' : ''}</a>`).join('')}</div></div>
+  </div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-bexp]');
+  if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const t = b.closest('.btile'), on = !t.classList.contains('open');
+  t.classList.toggle('open', on); b.setAttribute('aria-expanded', on);
+}, true);
+// Roblox says which bundles an item comes in, with the bundle's price
+const BUNDLE_OF = {};
+const BTYPES = new Set([17, 27, 28, 29, 30, 31, 79, ...ANIMS]);
+function bundlePrice(b){
+  const p = b.product || {}, c = b.collectibleItemDetail || {};
+  const lim = c.collectibleItemType && c.collectibleItemType !== 'NonLimited';
+  if(lim && c.lowestResalePrice > 0) return {txt:`from R$ ${fmt(c.lowestResalePrice)}`, cls:'lim', val:c.lowestResalePrice, lim:true};
+  if(p.isFree) return {txt:'Free', cls:'', val:0};
+  if(p.isForSale && p.priceInRobux) return {txt:`R$ ${fmt(p.priceInRobux)}`, cls:'', val:p.priceInRobux};
+  if(c.saleStatus === 'OnSale' && c.price) return {txt:`R$ ${fmt(c.price)}`, cls:'', val:c.price};
+  return {txt:'Off sale', cls:'off', val:0};
+}
+async function bundlesOf(id, low){
+  if(BUNDLE_OF[id]) return BUNDLE_OF[id];
+  let d = null;
+  try{ d = await rb('catalog', `/v1/assets/${id}/bundles?limit=10&sortOrder=Asc`, {low}); }catch{ return []; }
+  return BUNDLE_OF[id] = ((d && d.data) || []).map(b => ({id:String(b.id), name:b.name, type:b.bundleType,
+    items:(b.items || []).filter(i => i.type === 'Asset').map(i => String(i.id)), price:bundlePrice(b)}));
+}
+async function groupAssets(assets, low = true){
+  const cand = assets.filter(a => BTYPES.has(a.assetType.id));
+  const left = new Set(cand.map(a => String(a.id))), bundles = [];
+  // the torso or the head says the most about a body bundle, any one animation about an animation pack
+  const rank = t => { const i = [27, 79, 17, 28, 29, 30, 31].indexOf(t); return i < 0 ? 10 : i; };
+  for(let tries = 0; left.size && tries < 5; tries++){
+    const pick = cand.filter(a => left.has(String(a.id))).sort((x, y) => rank(x.assetType.id) - rank(y.assetType.id))[0];
+    let best = null, bn = 0;
+    for(const b of await bundlesOf(pick.id, low)){
+      const n = b.items.filter(i => left.has(i)).length;
+      if(n > bn || (n === bn && n && b.items.length < best.items.length)){ best = b; bn = n; }
+    }
+    if(!best){ left.delete(String(pick.id)); continue; }
+    const parts = cand.filter(a => left.has(String(a.id)) && best.items.includes(String(a.id)));
+    parts.forEach(a => left.delete(String(a.id)));
+    bundles.push({...best, parts});
+  }
+  // what's left of the animations (mixed from several packs) still goes in one row
+  const restAnims = cand.filter(a => ANIMS.includes(a.assetType.id) && !bundles.some(g => g.parts.includes(a)));
+  if(restAnims.length > 1) bundles.push({id:'loose-anim', loose:true, name:'Animations', parts:restAnims, price:{txt:'', cls:'off', val:0}});
+  const inB = new Set(bundles.flatMap(g => g.parts.map(a => String(a.id))));
+  return {bundles, rest:assets.filter(a => !inB.has(String(a.id)))};
 }

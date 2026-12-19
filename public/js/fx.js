@@ -206,7 +206,7 @@ if(FX.fine){
     if(typed !== 'drip' || reduced) return;
     const heads = [...new Set([...FEED.pool.map(o => o.head), ...$$('#hmq img').map(i => i.src)].filter(Boolean))].slice(0, 30);
     if(!heads.length) return;
-    toast('It’s raining drip', 'sparkle');
+    toast('It’s raining drip', 'heart');
     for(let i = 0; i < 36; i++){
       const g = document.createElement('img'); g.src = heads[i % heads.length]; g.className = 'fxrain';
       const size = 36 + Math.random() * 40, x = Math.random() * innerWidth;

@@ -120,11 +120,21 @@ function loadExtras(tok){
     S.curOutfit = {id, name:'Wearing now', img:u.body || null, user:u.name, n:0};
     const assets = (d.assets || []).slice().sort((a, b) => GROUP(a.assetType.id) - GROUP(b.assetType.id));
     $('#xCurN').textContent = `${d.playerAvatarType || ''} · ${pl(assets.length, 'item')}`;
-    const shown = assets.slice(0, 7);
-    $('#cItems').innerHTML = assets.length ? shown.map(a => `<a class="mwr" href="https://www.roblox.com/catalog/${a.id}" target="_blank" rel="noopener"><div class="th" data-cur="${a.id}"><div class="sk"></div></div><span class="nm">${esc(a.name)}<span class="ty2">${esc(AT[a.assetType.id] || a.assetType.name)}</span></span><span class="pr off" data-curp="${a.id}">…</span></a>`).join('') + (assets.length > shown.length ? `<div class="xempty">and ${pl(assets.length - shown.length, 'more item')} in the details</div>` : '') : '<div class="xempty">Nothing equipped.</div>';
-    thumbs('asset', shown.map(a => a.id), '150x150').then(r => { if(!ok()) return; for(const a of shown){ const el = document.querySelector(`[data-cur="${a.id}"]`); if(el) el.innerHTML = r[a.id] ? `<img src="${esc(r[a.id])}" alt="">` : ''; } }).catch(() => {});
+    // body parts and animations from one bundle are one row, priced as the bundle
+    const grp = await groupAssets(assets, true).catch(() => ({bundles:[], rest:assets}));
+    if(!ok()) return;
+    const rows = [...grp.bundles.filter(g => !g.loose).map(g => ({b:g})), ...grp.rest.map(a => ({a}))];
+    const shown = rows.slice(0, 7);
+    const row = r => r.b
+      ? `<a class="mwr" href="https://www.roblox.com/bundles/${esc(r.b.id)}" target="_blank" rel="noopener"><div class="th" data-curb="${esc(r.b.id)}"><div class="sk"></div></div><span class="nm">${esc(r.b.name)}<span class="ty2">Bundle · ${pl(r.b.parts.length, 'part')}</span></span><span class="pr ${r.b.price.cls}">${r.b.price.txt}</span></a>`
+      : `<a class="mwr" href="https://www.roblox.com/catalog/${r.a.id}" target="_blank" rel="noopener"><div class="th" data-cur="${r.a.id}"><div class="sk"></div></div><span class="nm">${esc(r.a.name)}<span class="ty2">${esc(AT[r.a.assetType.id] || r.a.assetType.name)}</span></span><span class="pr off" data-curp="${r.a.id}">…</span></a>`;
+    $('#cItems').innerHTML = rows.length ? shown.map(row).join('') + (rows.length > shown.length ? `<div class="xempty">and ${pl(rows.length - shown.length, 'more item')} in the details</div>` : '') : '<div class="xempty">Nothing equipped.</div>';
+    const sa = shown.filter(r => r.a).map(r => r.a.id), sb = shown.filter(r => r.b).map(r => r.b.id);
+    thumbs('asset', sa, '150x150').then(r => { if(!ok()) return; for(const id of sa){ const el = document.querySelector(`[data-cur="${id}"]`); if(el) el.innerHTML = r[id] ? `<img src="${esc(r[id])}" alt="">` : ''; } }).catch(() => {});
+    if(sb.length) thumbs('bundle', sb, '150x150').then(r => { if(!ok()) return; for(const id of sb){ const el = document.querySelector(`[data-curb="${id}"]`); if(el && r[id]) el.innerHTML = `<img src="${esc(r[id])}" alt="">`; } }).catch(() => {});
     let sum = 0, lim = 0;
-    await pool(assets, 4, async a => {
+    for(const g of grp.bundles) if(!g.loose){ sum += g.price.val; if(g.price.lim) lim++; }
+    await pool(grp.rest.concat(grp.bundles.filter(g => g.loose).flatMap(g => g.parts)), 4, async a => {
       const pr = priceOf(await getCat(a.id), a.assetType.id); sum += pr.val; if(pr.lim) lim++;
       const el = document.querySelector(`[data-curp="${a.id}"]`); if(el){ el.textContent = pr.txt; el.className = 'pr ' + pr.cls; }
     });
