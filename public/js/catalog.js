@@ -18,7 +18,7 @@ function openCatalog(){
   if(!CAT.items.length) loadCat(true);
 }
 function drawCtabs(){
-  $('#ctabs').innerHTML = CTABS.map(t => `<button class="ctab rp ${t.k === CAT.tab ? 'on' : ''}" data-ctab="${t.k}" role="tab" aria-selected="${t.k === CAT.tab}">${t.label}</button>`).join('');
+  $('#ctabs').innerHTML = CTABS.map(t => `<button class="ctab rp ${t.k === CAT.tab ? 'on' : ''}" data-ctab="${t.k}" role="tab" aria-selected="${t.k === CAT.tab}">${t.label}</button>`).join('') + `<span class="csp"></span><button class="ctab cfree rp ${CAT.free ? 'on' : ''}" data-cfree aria-pressed="${!!CAT.free}">${CAT.free ? 'Free items shown' : 'Show free items'}</button>`;
 }
 function catTile(it, i){
   return `<button class="ctile" data-citem="${esc(it.aid)}" style="--d:${(i % 20) * 30}ms" title="${esc(it.name)}">
@@ -33,12 +33,12 @@ async function loadCat(reset){
   CAT.busy = true;
   const tok = CAT.tok, tab = CTABS.find(t => t.k === CAT.tab);
   let got = null;
-  try{ const r = await fetch(`/api/items?t=${tab.t}&offset=${CAT.next}&limit=40`); if(r.ok) got = await r.json(); }catch{}
+  try{ const r = await fetch(`/api/items?t=${tab.t}&offset=${CAT.next}&limit=40${CAT.free ? '&free=1' : ''}`); if(r.ok) got = await r.json(); }catch{}
   CAT.busy = false;
   if(tok !== CAT.tok || S.mode !== 'catalog') return;
   $$('#cgrid .skc').forEach(x => x.remove());
   if(!got){ $('#cmore').innerHTML = `<div class="fend">The catalog didn’t load.&nbsp;<button class="lnk" data-cmore>Try again</button></div>`; return; }
-  const base = CAT.items.length, list = got.items || [];
+  const base = $$('#cgrid .ctile:not(.gone):not(.skc)').length, list = (got.items || []).filter(it => CAT.free || it.price == null || it.price > 0);
   CAT.items.push(...list); CAT.next = got.next;
   $('#cgrid').insertAdjacentHTML('beforeend', list.map((it, i) => catTile(it, base + i)).join(''));
   if(!CAT.items.length) $('#cgrid').innerHTML = `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>Nothing here yet</h3><p>New players are added to Explore every few minutes. Check back soon.</p></div>`;
@@ -56,7 +56,7 @@ function catPics(list){
       if(r[id]){ keep[id] = r[id]; const it = CAT.items.find(x => x.aid === id); if(it) it.img = r[id]; }
       if(el) el.innerHTML = r[id] ? `<img src="${esc(r[id])}" alt="">` : ic('none');
     }
-    if(Object.keys(keep).length) fetch('/api/item-pic', {method:'POST', body:JSON.stringify(keep)}).catch(() => {});
+    if(Object.keys(keep).length) fetch('/api/item-pic', {method:'POST', body:JSON.stringify({pics:keep})}).catch(() => {});
   }).catch(() => {});
   // prices, a few at a time and only for tiles you can see
   list.forEach(it => { const el = document.querySelector(`[data-cpr="${CSS.escape(it.aid)}"]`); if(el && catIO) catIO.observe(el); });
@@ -66,10 +66,32 @@ const catIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => 
     if(!e.isIntersecting) continue;
     catIO.unobserve(e.target);
     const el = e.target, id = el.dataset.cpr;
-    getCat(id, true).then(c => { const p = priceOf(c, 8); el.textContent = p.val ? p.txt.replace('from ', '') : p.txt === 'Free' ? 'Free' : ''; el.className = 'cpr ' + p.cls; }).catch(() => {});
+    getCat(id, true).then(c => {
+      if(!c) return;
+      const p = priceOf(c, 8);
+      el.textContent = p.val ? p.txt.replace('from ', '') : p.txt === 'Free' ? 'Free' : '';
+      el.className = 'cpr ' + p.cls;
+      // heads are sold only inside bundles, so their own price says nothing
+      const it = CAT.items.find(x => x.aid === id); if(it && it.type === 79) return;
+      reportPrice(id, p.val);
+      // a free or default item is not what anyone looks for here: it steps out of the list
+      if(!p.val && !CAT.free){ const t = el.closest('.ctile'); if(t){ t.classList.add('gone'); setTimeout(() => { t.remove(); rerank(); }, reduced ? 0 : 380); } }
+    }).catch(() => {});
   }
 }, {rootMargin:'200px'}) : null;
 
+const PRQ = {};
+function reportPrice(id, v){
+  PRQ[id] = Math.round(v || 0); clearTimeout(PRQ.t);
+  PRQ.t = setTimeout(() => { const prices = {}; for(const k in PRQ) if(k !== 't'){ prices[k] = PRQ[k]; delete PRQ[k]; } if(FAPI) fetch('/api/item-pic', {method:'POST', body:JSON.stringify({prices})}).catch(() => {}); }, 1500);
+}
+function rerank(){
+  const left = $$('#cgrid .ctile:not(.gone):not(.skc)');
+  left.forEach((t, i) => { const r = t.querySelector('.crank'); if(r) r.textContent = '#' + (i + 1); });
+  // the list keeps itself full when free items step out
+  if(left.length < 16 && CAT.next !== null && S.mode === 'catalog') loadCat(false);
+  else if(!left.length && CAT.next === null && !$('#cgrid .ecard')) $('#cgrid').innerHTML = `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>Only free items here so far</h3><p><button class="lnk" data-cfree>Show free items</button></p></div>`;
+}
 async function openCatItem(aid){
   S.token++; S.mode = 'catalog'; S.user = null;
   closeDrop();
@@ -143,6 +165,7 @@ document.addEventListener('click', e => {
   if(tb){ e.stopPropagation(); if(tb.dataset.ctab !== CAT.tab){ CAT.tab = tb.dataset.ctab; drawCtabs(); loadCat(true); } return; }
   const ci = t.closest('[data-citem]');
   if(ci){ e.stopPropagation(); e.preventDefault(); openCatItem(ci.dataset.citem); return; }
+  if(t.closest('[data-cfree]')){ e.stopPropagation(); CAT.free = !CAT.free; drawCtabs(); loadCat(true); return; }
   if(t.closest('[data-cmore]')){ e.stopPropagation(); loadCat(false); return; }
   if(t.closest('[data-cpmore]')){ e.stopPropagation(); loadCatPosts(); }
 }, true);

@@ -49,3 +49,6 @@ body.oncat .rrail{display:none}
 @media(max-width:640px){.chero{flex-direction:column;align-items:flex-start;padding:22px 18px}.cstat{text-align:left}.cgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .cihero{grid-template-columns:1fr;padding:16px;gap:14px}.ciimg{max-width:240px;width:100%;margin:0 auto}.ctabs{top:60px}}
 html.calm .ctile,html.calm .ciimg img{animation:none}
+.csp{flex:1 0 8px}
+.cfree.on{background:var(--chip);color:var(--text);border-color:color-mix(in srgb,var(--green) 55%,var(--div))}
+.ctile.gone{opacity:0;transform:scale(.9);transition:opacity .35s,transform .35s var(--out)}

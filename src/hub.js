@@ -104,6 +104,8 @@ export class Hub extends DurableObject {
       this.sql.exec('CREATE INDEX IF NOT EXISTS items_n ON items(n DESC)');
       this.sql.exec('CREATE TABLE IF NOT EXISTS wear (aid TEXT, id TEXT, rnd INTEGER, PRIMARY KEY (aid, id))');
       this.sql.exec('CREATE INDEX IF NOT EXISTS wear_order ON wear(aid, rnd)');
+      // what an item costs, as visitors' pages found out (0 = free or a default item that isn't sold)
+      try { this.sql.exec('ALTER TABLE items ADD COLUMN price INTEGER'); } catch (e) {}
       // once: fill in what older posts didn't have yet, and start the counters
       if (!this.kv('v2')) {
         for (const r of this.sql.exec('SELECT id, avatar, tags, rnd FROM posts').toArray()) {
@@ -340,9 +342,11 @@ export class Hub extends DurableObject {
     if (p === '/api/items') {
       const types = (q.get('t') || '').split(',').map(Number).filter(t => ITEM_TYPES.has(t)).slice(0, 12);
       const limit = Math.min(60, Math.max(1, +q.get('limit') || 40)), offset = Math.max(0, +q.get('offset') || 0);
+      // free and default items are left out unless asked for
+      const paid = q.get('free') === '1' ? '' : ' AND (price IS NULL OR price > 0)';
       const rows = types.length
-        ? this.sql.exec(`SELECT aid, name, type, n, img FROM items WHERE type IN (${types.map(() => '?').join(',')}) ORDER BY n DESC LIMIT ? OFFSET ?`, ...types, limit, offset).toArray()
-        : this.sql.exec('SELECT aid, name, type, n, img FROM items ORDER BY n DESC LIMIT ? OFFSET ?', limit, offset).toArray();
+        ? this.sql.exec(`SELECT aid, name, type, n, img, price FROM items WHERE type IN (${types.map(() => '?').join(',')})${paid} ORDER BY n DESC LIMIT ? OFFSET ?`, ...types, limit, offset).toArray()
+        : this.sql.exec(`SELECT aid, name, type, n, img, price FROM items WHERE 1${paid} ORDER BY n DESC LIMIT ? OFFSET ?`, limit, offset).toArray();
       return json({items: rows, next: rows.length === limit ? offset + limit : null});
     }
     if (p === '/api/item') {
@@ -354,7 +358,10 @@ export class Hub extends DurableObject {
       // the page found pictures the feed didn't have; only Roblox's own picture links are kept
       let b; try { b = await request.json(); } catch (e) { return json({error: 'bad request'}, 400); }
       let n = 0;
-      for (const [aid, img] of Object.entries(b || {}).slice(0, 60)) {
+      for (const [aid, v] of Object.entries((b && b.prices) || {}).slice(0, 60)) {
+        if (/^\d{1,20}$/.test(aid) && Number.isInteger(v) && v >= 0 && v < 1e9) n += this.sql.exec('UPDATE items SET price = ? WHERE aid = ?', v, aid).rowsWritten;
+      }
+      for (const [aid, img] of Object.entries((b && b.pics) || (b && !b.prices ? b : {})).slice(0, 60)) {
         if (/^\d{1,20}$/.test(aid) && /^https:\/\/[a-z0-9.]*rbxcdn\.com\/[\w\-\/.]+$/.test(String(img))) n += this.sql.exec('UPDATE items SET img = ? WHERE aid = ? AND img IS NULL', String(img).slice(0, 300), aid).rowsWritten;
       }
       return json({ok: n});
