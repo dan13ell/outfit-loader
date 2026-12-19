@@ -2,7 +2,6 @@
 // The lists come straight from the Roblox catalog (through this site's proxy, which keeps them for an hour,
 // so everyone shares the same answers). Clicking an item shows the looks in Explore that wear it.
 const CCATS = [
-  {k:'all', label:'All', q:'Category=1'},
   {k:'acc', label:'Accessories', q:'Category=11'},
   {k:'cloth', label:'Clothing', q:'Category=3'},
   {k:'hair', label:'Hair', q:'Category=11&Keyword=hair'},
@@ -10,7 +9,9 @@ const CCATS = [
   {k:'face', label:'Faces', q:'Category=11&Keyword=face'},
   {k:'shoes', label:'Shoes', q:'Category=3&Keyword=shoes'},
   {k:'body', label:'Heads & bodies', q:'Category=4'},
-  {k:'anim', label:'Animations', q:'Category=12'}
+  {k:'anim', label:'Animations', q:'Category=12'},
+  // everything at once is mostly emotes, so it comes last
+  {k:'all', label:'Everything', q:'Category=1'}
 ];
 const CSORTS = [
   {k:'best', label:'Bestselling', q:'SortType=2&SortAggregation=3'},
@@ -20,7 +21,7 @@ const CSORTS = [
   {k:'low', label:'Price: low to high', q:'SortType=4'},
   {k:'high', label:'Price: high to low', q:'SortType=5'}
 ];
-const CAT = {cat:'all', sort:'best', kw:'', free:false, cursor:'', more:true, busy:false, tok:0, map:{}, shown:0, item:null, posts:[], pnext:0, pbusy:false, ptok:0};
+const CAT = {cat:'acc', sort:'best', kw:'', free:false, cursor:'', more:true, busy:false, tok:0, map:{}, shown:0, item:null, posts:[], pnext:0, pbusy:false, ptok:0};
 
 function openCatalog(){
   S.token++; S.mode = 'catalog'; S.user = null; S.view = [];
