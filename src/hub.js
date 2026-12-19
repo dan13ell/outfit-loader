@@ -107,6 +107,10 @@ export class Hub extends DurableObject {
       try { this.sql.exec('ALTER TABLE posts ADD COLUMN name TEXT'); } catch (e) {}
       // players already looked at, so nobody is fetched twice
       this.sql.exec('CREATE TABLE IF NOT EXISTS seen (uid TEXT PRIMARY KEY)');
+      // follows: who follows whom (anonymous visitor ids), and how many followers each player has here
+      this.sql.exec('CREATE TABLE IF NOT EXISTS follows (uid TEXT, client TEXT, t INTEGER, PRIMARY KEY (uid, client))');
+      this.sql.exec('CREATE TABLE IF NOT EXISTS fcount (uid TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0, name TEXT, dn TEXT, head TEXT)');
+      this.sql.exec('CREATE INDEX IF NOT EXISTS posts_uid ON posts(uid, created)');
       // the catalog: how many players wear each item, and who
       this.sql.exec('CREATE TABLE IF NOT EXISTS items (aid TEXT PRIMARY KEY, name TEXT, type INTEGER, n INTEGER NOT NULL DEFAULT 0, img TEXT)');
       this.sql.exec('CREATE INDEX IF NOT EXISTS items_n ON items(n DESC)');
@@ -196,13 +200,46 @@ export class Hub extends DurableObject {
     users = users.filter(u => { const k = String(u.userId); if (have.has(k) || seenU.has(k)) return false; seenU.add(k); return true; }).sort(() => Math.random() - .5).slice(0, want);
     for (const u of users) this.sql.exec('INSERT OR IGNORE INTO seen (uid) VALUES (?)', String(u.userId));
 
+    const {fresh, fits, addP, addI} = await this.ingest(users, conc, false);
+    const now = Date.now();
+    this.bump(addP, addI);
+
+    // 4. Roblox picture links expire after about 30 days: the oldest ones (and missing ones) are renewed
+    const old = this.sql.exec('SELECT id, uid, img, kind FROM posts WHERE pic < ? ORDER BY pic LIMIT 400', now - 20 * 864e5).toArray();
+    if (old.length) {
+      const looks = old.filter(r => r.kind !== 'fit'), fitsOld = old.filter(r => r.kind === 'fit');
+      const [b, fb] = await Promise.all([thumbs('body', looks.map(r => r.uid), '420x420'), thumbs('outfit', fitsOld.map(r => r.id), '420x420')]);
+      let got = 0;
+      for (const r of old) {
+        const img = r.kind === 'fit' ? fb[r.id] : b[r.uid];
+        // a picture still being drawn by Roblox is asked for again in a few hours
+        if (img) { this.sql.exec('UPDATE posts SET img = ?, pic = ? WHERE id = ?', img, now, r.id); if (!r.img) got++; }
+        else this.sql.exec('UPDATE posts SET pic = ? WHERE id = ?', r.img ? now - 19 * 864e5 : now - 20 * 864e5 + 3 * 36e5, r.id);
+      }
+      if (got) this.bump(got, 0);
+    }
+    if (now - (this.kv('trendT') || 0) > 10 * 60e3) { this.kv('trendT', now); this.trending(); }
+    // the pace for next time: slower after many 429s, a little faster otherwise
+    const ratio = NET.r429 / Math.max(1, NET.req), made = fresh.length + fits.length;
+    conc = ratio > 0.08 ? Math.max(2, Math.floor(conc / 2)) : made ? Math.min(40, conc + 2) : conc;
+    this.kv('conc', conc);
+    const run = {t: now, ms: Date.now() - t0, users: users.length, looks: fresh.length, fits: fits.length, req: NET.req, r429: NET.r429, conc};
+    this.kv('lastRun', run);
+    const hr = this.kv('hour') || {t: now, n: 0};
+    if (now - hr.t > 36e5) { hr.t = now; hr.n = 0; }
+    hr.n += made; this.kv('hour', hr);
+    return {made, slow: ratio > 0.08 || !users.length};
+  }
+
+  // what players wear right now (default free avatars are left out) and all their saved outfits, stored as posts
+  async ingest(users, conc, everyLook) {
     // 2. what each of them wears right now (default free avatars are left out), and all their saved outfits
     const fresh = [], fits = [];
     let k = 0;
     await pool(users, conc, async u => {
       // saved outfits give the most looks per request, so the current look (needed for the catalog) is asked for every other player only
       const [a, o] = await Promise.all([
-        k++ % 2 === 0 ? roblox('avatar', `/v2/avatar/users/${u.userId}/avatar`) : null,
+        everyLook || k++ % 2 === 0 ? roblox('avatar', `/v2/avatar/users/${u.userId}/avatar`) : null,
         roblox('avatar', `/v2/avatar/users/${u.userId}/outfits?itemsPerPage=50&isEditable=true`)
       ]);
       if (a && (a.assets || []).filter(x => DRESSED.has(x.assetType.id)).length >= 3) fresh.push({u, a});
@@ -245,33 +282,7 @@ export class Hub extends DurableObject {
       for (const [k, sc] of stylesOf(tags)) this.sql.exec('INSERT OR REPLACE INTO styles (style, id, sc, rnd) VALUES (?, ?, ?, ?)', k, id, sc, rnd);
       if (fitPics[id]) addP++;
     }
-    this.bump(addP, addI);
-
-    // 4. Roblox picture links expire after about 30 days: the oldest ones (and missing ones) are renewed
-    const old = this.sql.exec('SELECT id, uid, img, kind FROM posts WHERE pic < ? ORDER BY pic LIMIT 400', now - 20 * 864e5).toArray();
-    if (old.length) {
-      const looks = old.filter(r => r.kind !== 'fit'), fitsOld = old.filter(r => r.kind === 'fit');
-      const [b, fb] = await Promise.all([thumbs('body', looks.map(r => r.uid), '420x420'), thumbs('outfit', fitsOld.map(r => r.id), '420x420')]);
-      let got = 0;
-      for (const r of old) {
-        const img = r.kind === 'fit' ? fb[r.id] : b[r.uid];
-        // a picture still being drawn by Roblox is asked for again in a few hours
-        if (img) { this.sql.exec('UPDATE posts SET img = ?, pic = ? WHERE id = ?', img, now, r.id); if (!r.img) got++; }
-        else this.sql.exec('UPDATE posts SET pic = ? WHERE id = ?', r.img ? now - 19 * 864e5 : now - 20 * 864e5 + 3 * 36e5, r.id);
-      }
-      if (got) this.bump(got, 0);
-    }
-    if (now - (this.kv('trendT') || 0) > 10 * 60e3) { this.kv('trendT', now); this.trending(); }
-    // the pace for next time: slower after many 429s, a little faster otherwise
-    const ratio = NET.r429 / Math.max(1, NET.req), made = fresh.length + fits.length;
-    conc = ratio > 0.08 ? Math.max(2, Math.floor(conc / 2)) : made ? Math.min(40, conc + 2) : conc;
-    this.kv('conc', conc);
-    const run = {t: now, ms: Date.now() - t0, users: users.length, looks: fresh.length, fits: fits.length, req: NET.req, r429: NET.r429, conc};
-    this.kv('lastRun', run);
-    const hr = this.kv('hour') || {t: now, n: 0};
-    if (now - hr.t > 36e5) { hr.t = now; hr.n = 0; }
-    hr.n += made; this.kv('hour', hr);
-    return {made, slow: ratio > 0.08 || !users.length};
+    return {fresh, fits, addP, addI};
   }
 
   // the items worn most across the feed, with their pictures
@@ -312,6 +323,14 @@ export class Hub extends DurableObject {
       const seed = Math.abs(+q.get('seed') || 1) % 1000003;
       const cols = `p.id, p.kind, p.name, p.uid, p.user, p.dn, p.ver, p.type, p.n, p.top, p.img, p.head, p.icons, p.avatar, p.created, IFNULL(c.n, 0) AS likes`;
       const out = rows => rows.map(r => this.post(r));
+      // the looks of the players someone follows, newest first
+      if (sort === 'following') {
+        const uids = (q.get('uids') || '').split(',').filter(x => /^\d{1,20}$/.test(x)).slice(0, 200);
+        if (!uids.length) return json({posts: [], next: null});
+        const rows = this.sql.exec(`SELECT ${cols} FROM posts p LEFT JOIN counts c ON c.id = p.id
+          WHERE p.uid IN (${uids.map(() => '?').join(',')}) AND p.img IS NOT NULL ORDER BY p.created DESC LIMIT ? OFFSET ?`, ...uids, limit, offset).toArray();
+        return json({posts: out(rows), next: rows.length === limit ? offset + limit : null});
+      }
       // everyone wearing one catalog item
       const item = q.get('item');
       if (item && /^\d{1,20}$/.test(item)) {
@@ -383,6 +402,38 @@ export class Hub extends DurableObject {
       }
       const r = this.sql.exec('SELECT n FROM counts WHERE id = ?', id).toArray()[0];
       return json({n: r ? r.n : 0, on: !!b.on});
+    }
+
+    if (p === '/api/follow' && request.method === 'POST') {
+      let b; try { b = await request.json(); } catch (e) { return json({error: 'bad request'}, 400); }
+      const uid = String(b.uid || ''), client = String(b.client || '').slice(0, 64);
+      if (!/^\d{1,20}$/.test(uid) || client.length < 8) return json({error: 'bad request'}, 400);
+      const ip = request.headers.get('CF-Connecting-IP') || 'x', now = Date.now();
+      const rt = (this.rate.get(ip) || []).filter(t => t > now - 60000);
+      if (rt.length >= 60) return json({error: 'slow down'}, 429);
+      rt.push(now); this.rate.set(ip, rt);
+      let changed = 0;
+      if (b.on) changed = this.sql.exec('INSERT OR IGNORE INTO follows (uid, client, t) VALUES (?, ?, ?)', uid, client, now).rowsWritten;
+      else changed = this.sql.exec('DELETE FROM follows WHERE uid = ? AND client = ?', uid, client).rowsWritten;
+      if (changed) this.sql.exec(`INSERT INTO fcount (uid, n) VALUES (?, ?) ON CONFLICT(uid) DO UPDATE SET n = MAX(0, n + excluded.n)`, uid, b.on ? 1 : -1);
+      // a followed player who isn't in the feed yet is added now, so their looks show up under Following
+      if (b.on && !this.sql.exec('SELECT uid FROM seen WHERE uid = ?', uid).toArray().length) {
+        this.sql.exec('INSERT OR IGNORE INTO seen (uid) VALUES (?)', uid);
+        this.ctx.waitUntil((async () => {
+          const u = await roblox('users', `/v1/users/${uid}`);
+          if (!u || !u.id) return;
+          const r = await this.ingest([{userId: u.id, username: u.name, displayName: u.displayName, hasVerifiedBadge: u.hasVerifiedBadge}], 1, true);
+          this.bump(r.addP, r.addI);
+        })().catch(() => {}));
+      }
+      const r = this.sql.exec('SELECT n FROM fcount WHERE uid = ?', uid).toArray()[0];
+      return json({n: r ? r.n : 0, on: !!b.on});
+    }
+    if (p === '/api/followers') {
+      const ids = (q.get('ids') || '').split(',').filter(x => /^\d{1,20}$/.test(x)).slice(0, 100);
+      const n = {};
+      if (ids.length) for (const r of this.sql.exec(`SELECT uid, n FROM fcount WHERE uid IN (${ids.map(() => '?').join(',')})`, ...ids).toArray()) n[r.uid] = r.n;
+      return json({n});
     }
 
     if (p === '/api/items') {

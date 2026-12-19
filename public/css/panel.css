@@ -131,4 +131,4 @@ a.bmain[href]:hover{background:var(--hover)}
 .bp .pr{font-size:11px;padding-left:2px}
 html.calm .itile,html.calm .btile,html.calm .obar i{animation:none}
 /* every action label stays on one line, so the icons line up */
-.act span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.act>span:not(.ripple){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}

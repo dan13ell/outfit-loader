@@ -70,3 +70,34 @@ html.calm .ctile,html.calm .ciimg img{animation:none}
 .cmeta b.cpr{flex:none}
 .cmeta span{text-align:right}
 @media(max-width:640px){.ctools .csearch{flex-basis:100%}.csort{flex:1}.csort select{flex:1}}
+/* the sort menu: each order has its own icon and colour */
+.csortw{position:relative}
+.csortb{display:flex;align-items:center;gap:10px;height:42px;padding:0 10px 0 6px;border-radius:14px;background:var(--side);border:1px solid var(--div);color:var(--text);font:inherit;cursor:pointer;min-width:200px;transition:border-color .2s,transform .3s var(--out)}
+.csortb:hover{border-color:var(--line2)}
+.csi{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;flex:none;color:var(--sc);background:color-mix(in srgb,var(--sc) 16%,transparent)}
+.csi .i{width:17px;height:17px}
+.csortb .csi .i{animation:csIn .5s cubic-bezier(.3,1.7,.5,1)}
+@keyframes csIn{from{transform:scale(.3) rotate(-40deg)}}
+.csl{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1;flex:1;min-width:0}
+.csl small{font-size:10.5px;color:var(--sec);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.csl b{font-size:13.5px;font-weight:700;white-space:nowrap}
+.csc{width:17px;height:17px;color:var(--sec);transition:transform .3s var(--out)}
+.csortb[aria-expanded="true"] .csc{transform:rotate(180deg)}
+.cmenu{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:270px;padding:6px;border-radius:18px;background:var(--side);border:1px solid var(--div);
+  box-shadow:0 24px 50px -16px rgba(0,0,0,.6);transform-origin:top right;opacity:0;transform:scale(.92) translateY(-6px);transition:opacity .18s,transform .25s var(--out)}
+.cmenu.open{opacity:1;transform:none}
+.cmenu.closing{opacity:0;transform:scale(.95) translateY(-4px)}
+.cmo{display:flex;align-items:center;gap:11px;width:100%;padding:8px;border-radius:12px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer;
+  opacity:0;transform:translateX(8px);transition:background .15s}
+.cmenu.open .cmo{animation:cmoIn .32s var(--out) forwards;animation-delay:calc(var(--i) * 30ms)}
+@keyframes cmoIn{to{opacity:1;transform:none}}
+.cmo:hover{background:var(--hover)}
+.cmo:hover .csi .i{animation:csWig .5s var(--out)}
+@keyframes csWig{30%{transform:scale(1.25) rotate(-12deg)}60%{transform:scale(.95) rotate(6deg)}}
+.cmo>span:nth-child(2){display:flex;flex-direction:column;flex:1;min-width:0}
+.cmo b{font-size:13.5px;font-weight:700}
+.cmo small{font-size:12px;color:var(--sec)}
+.cmo.on{background:color-mix(in srgb,var(--sc) 10%,transparent)}
+.cmk{width:17px;height:17px;color:var(--sc)}
+@media(max-width:640px){.csortw{flex:1}.csortb{width:100%;min-width:0}.cmenu{left:0;right:auto;width:100%}}
+html.calm .cmo{opacity:1;transform:none;animation:none!important}

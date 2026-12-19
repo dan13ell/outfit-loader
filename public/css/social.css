@@ -121,3 +121,34 @@
 @media(max-width:899px){.soc{grid-template-columns:minmax(0,1fr)}.rrail{position:static;max-height:none;overflow:visible}}
 @media(max-width:760px){.tin{padding:0 10px;gap:8px}.logo .lt{display:none}.logo{padding:4px}.acts2 .ib{width:38px;height:38px}#themeBtn{display:none}.top{height:60px}}
 @media(max-width:680px){.pgrid{gap:8px}.scard{padding:18px 16px 14px}.scard h1{font-size:20px}.sform .btnp{padding:0 16px}.post .phd [data-pmenu]{display:none}.post .phd{padding:8px}.post .pu small{display:none}.seg2{flex:1}.seg2 button{flex:1;padding:0 6px;font-size:13px}.pcap{padding:2px 10px 10px}.pact{padding:4px 2px 0}.lk{padding:0 8px}}
+
+/* ================= following ================= */
+.btnf{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px 0 12px;border-radius:12px;border:0;cursor:pointer;font:700 14px inherit;font-family:inherit;
+  background:var(--primary);color:#fff;transition:background .25s,color .25s,transform .3s var(--out),box-shadow .3s;box-shadow:0 8px 20px -10px var(--primary)}
+.btnf:hover{transform:translateY(-1px)}
+.btnf:active{transform:scale(.96)}
+.btnf .fi{display:grid;place-items:center;width:18px;height:18px}
+.btnf .fi .i{width:18px;height:18px;stroke-width:2.6}
+.btnf .fn{font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.22)}
+.btnf.on{background:var(--chip);color:var(--text);box-shadow:none;border:1px solid var(--div)}
+.btnf.on .fi{color:var(--green);animation:fiPop .5s cubic-bezier(.3,1.8,.5,1)}
+.btnf.on .fn{background:var(--hover)}
+@keyframes fiPop{0%{transform:scale(.3) rotate(-90deg)}100%{transform:none}}
+.fxdot{position:fixed;z-index:9998;width:7px;height:7px;border-radius:50%;background:var(--primary);pointer-events:none}
+.fxdot:nth-child(3n){background:var(--green)}.fxdot:nth-child(3n+1){background:var(--gold)}
+/* people you follow, on the saved page */
+.people{margin:0 0 16px}
+.peh{display:flex;align-items:baseline;gap:10px;padding:0 4px 10px}
+.peh h2{font-size:19px;font-weight:800;letter-spacing:-.02em}
+.peh span{color:var(--sec);font-size:13px}
+.pplist{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.pp{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:18px;background:var(--side);border:1px solid var(--div);animation:tileIn .45s var(--out) backwards;animation-delay:var(--d);transition:transform .3s var(--out),border-color .2s}
+.pp:hover{transform:translateY(-3px);border-color:var(--line2)}
+.ppmain{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:inherit;font:inherit;cursor:pointer;text-align:center;padding:4px 0;border-radius:12px}
+.ppmain .av{width:64px;height:64px;border-radius:20px;font-size:22px;margin-bottom:4px}
+.ppmain b{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ppmain small{font-size:12px;color:var(--sec)}
+.pp .btnf{justify-content:center;width:100%;height:34px;font-size:13px}
+.ppnone{color:var(--sec);padding:14px 16px;border-radius:16px;border:1px dashed var(--div);margin:0}
+.lmore small{color:var(--primary)!important;font-weight:600}
+html.calm .pp,html.calm .btnf.on .fi{animation:none}

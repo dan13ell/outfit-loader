@@ -83,7 +83,7 @@ toggleLike = function(id, el){
 /* ---------- saving: the picture flies into the bookmark at the top ---------- */
 function flyToSaved(card){
   if(reduced || !card) return;
-  const img = card.querySelector('.ph img'); if(!img) return;
+  const img = card.querySelector('.ph img') || card.querySelector('img'); if(!img) return;
   const target = [$('#favBtn'), document.querySelector('#bnav [data-nav="favs"]'), document.querySelector('#lrail [data-nav="favs"]')].find(x => x && x.offsetParent);
   if(!target) return;
   const s = img.getBoundingClientRect(), d = target.getBoundingClientRect();
@@ -105,7 +105,8 @@ toggleFav = function(id, burstOn){
   const adding = !isFav(String(id));
   const card = document.querySelector(`.msg[data-id="${CSS.escape(String(id))}"]`);
   const r = _toggleFav(id, burstOn);
-  if(adding && isFav(String(id))) flyToSaved(card);
+  // saved from the open details: the big picture flies, otherwise the card's
+  if(adding && isFav(String(id))) flyToSaved(S.panel === 'outfit' && S.curId === String(id) && $('#oHero .ph img, #oHero img') ? $('#oHero') : card);
   return r;
 };
 
@@ -235,3 +236,26 @@ if(FX.fine){
       {duration:700, easing:'ease-out'}).onfinish = () => s.remove();
   }, {passive:true});
 }
+
+/* ---------- the buttons under an outfit's picture answer every tap ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.acts .act');
+  if(!b || reduced) return;
+  const kind = b.dataset.like != null ? 'like' : b.dataset.fav != null ? 'fav' : b.dataset.do || '';
+  b.classList.remove('tap', 'tap-' + kind); void b.offsetWidth;
+  b.classList.add('tap', 'tap-' + kind);
+  setTimeout(() => b.classList.remove('tap', 'tap-' + kind), 700);
+  // liking: hearts fly out of the button itself
+  if(kind === 'like') setTimeout(() => { if(b.classList.contains('on')) heartsFrom(b); }, 30);
+  // copying: the icon turns into a tick for a moment
+  if((kind === 'ids' || kind === 'lua') && S.det[S.curId]){
+    const sp = b.querySelector('span'), label = sp.textContent, svg = b.querySelector('svg');
+    if(b.dataset.done) return;
+    b.dataset.done = 1;
+    const old = svg.outerHTML;
+    svg.outerHTML = ic('check', 'tick');
+    sp.textContent = 'Copied';
+    b.classList.add('done');
+    setTimeout(() => { const t = b.querySelector('svg'); if(t) t.outerHTML = old; sp.textContent = label; b.classList.remove('done'); delete b.dataset.done; }, 1400);
+  }
+}, true);

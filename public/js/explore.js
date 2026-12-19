@@ -15,7 +15,8 @@ const FEED = {q:'', typed:'', items:[], pool:[], tab:['foryou', 'top', 'new'].in
   src:{groups:shuffleArr(DGROUPS.slice()), gi:0, cur:{}, users:[], seen:new Set()}};
 const FNOTE = {foryou:'Random players on Roblox and what they’re wearing right now. Default free avatars are left out.',
   top:FAPI ? 'The looks and outfits people liked most on Outfit Loader.' : 'The looks people liked most, from everything you’ve loaded so far.',
-  new:'Players who just joined Explore.'};
+  new:'Players who just joined Explore.',
+  following:'The newest looks and outfits of the players you follow.'};
 /* ================= styles: meme, emo, y2k… ================= */
 // the server knows many more item words per style; these are for the buttons and for the page opened from disk
 const STY = [
@@ -163,7 +164,7 @@ async function loadApi(){
   $('#fmore').innerHTML = '';
   let got = null;
   try{
-    const r = await fetch(`/api/feed?sort=${FEED.q ? 'foryou' : FEED.tab}&seed=${FEED.seed}&offset=${FEED.offset}&limit=20${FEED.q ? '&q=' + encodeURIComponent(FEED.q) : ''}`);
+    const r = await fetch(`/api/feed?sort=${FEED.q ? 'foryou' : FEED.tab}&seed=${FEED.seed}&offset=${FEED.offset}&limit=20${FEED.q ? '&q=' + encodeURIComponent(FEED.q) : ''}${FEED.tab === 'following' ? '&uids=' + follows.map(f => f.id).join(',') : ''}`);
     if(r.ok) got = await r.json();
   }catch{}
   FEED.busy = false;
@@ -186,7 +187,7 @@ async function loadApi(){
   if(posts.length) FEED.dup = 0;
   if(!FEED.items.length){
     const st = FEED.q && STY.find(x => x.k === FEED.q);
-    grid.innerHTML = st ? `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>No ${esc(st.label.toLowerCase())} looks yet</h3><p>New players are added every few minutes, so check back soon. <button class="lnk" data-style="">Show everything</button></p></div>` : FEED.tab === 'top'
+    grid.innerHTML = FEED.tab === 'following' ? `<div class="card ecard"><div class="efig">${mascot('search')}</div><h3>Their looks are on the way</h3><p>Players you just followed are being added to Explore. Their looks show up here in a minute or two.</p></div>` : st ? `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>No ${esc(st.label.toLowerCase())} looks yet</h3><p>New players are added every few minutes, so check back soon. <button class="lnk" data-style="">Show everything</button></p></div>` : FEED.tab === 'top'
       ? `<div class="card ecard"><div class="efig">${mascot('love')}</div><h3>No likes yet</h3><p>Double-tap a look you like, or tap its heart. It shows up here for everyone.</p></div>`
       : `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>Explore is warming up</h3><p>The first players are being added right now. Try again in a minute.</p></div>`;
   }

@@ -4,6 +4,7 @@ function showView(v){
   $('#welcome').classList.toggle('hide', v !== 'home');
   $('#catalog').classList.toggle('hide', v !== 'catalog');
   document.body.classList.toggle('oncat', v === 'catalog');
+  if(typeof drawPeople === 'function') drawPeople();
   document.body.classList.toggle('onhome', v === 'home');
   $('#prof').classList.toggle('hide', v === 'home' || v === 'catalog');
   $('#feed').classList.toggle('hide', v === 'home' || v === 'catalog');
@@ -99,7 +100,7 @@ function drawProfile(anim){
       ${u.description ? `<div class="pbio">${esc(u.description)}</div>` : ''}
       <div class="stats">${stat('sSaved', '…', 'saved outfits', 'saved', sv ? sv.length : null)}${stat('sBund', '…', 'from bundles', 'bundles', bu ? bu.length : null)}${u.friends != null ? stat('', '', 'friends', '', u.friends) : ''}${u.followers != null ? stat('', '', 'followers', '', u.followers) : ''}${S.worth ? `<div class="stat sworth"><b>R$ ${fmt(S.worth)}</b><span>priciest outfit</span></div>` : ''}</div></div>
     <div class="pside">${u.body ? `<div class="pbody" data-viewer-user title="View current avatar"><img src="${esc(u.body)}" alt="Current avatar"><span>Wearing now</span></div>` : ''}
-      <div class="pbtns"><button class="btng rp" data-act="uinfo">${ic('info')}Info</button><a class="btng rp" href="https://www.roblox.com/users/${encodeURIComponent(u.id)}/profile" target="_blank" rel="noopener">${ic('ext')}Roblox</a></div></div>`;
+      <div class="pbtns">${followBtn(u)}<button class="btng rp" data-act="uinfo">${ic('info')}Info</button><a class="btng rp" href="https://www.roblox.com/users/${encodeURIComponent(u.id)}/profile" target="_blank" rel="noopener">${ic('ext')}Roblox</a></div></div>`;
   $$('#prof [data-to]').forEach(b => countUp(b, +b.dataset.to, b.dataset.f === 's' ? fmtShort : fmt, 1300));
   if(anim) replay(p);
 }
@@ -113,8 +114,8 @@ function updateProfStats(){
 function drawFavProf(anim){
   const p = $('#prof');
   p.innerHTML = `<div class="pav saved"><div class="av">${ic('bookmark')}</div></div>
-    <div><div class="pname">Saved outfits</div><div class="psub" id="pSub">${pl(favs.length, 'outfit')} · kept in this browser</div>
-      <div class="pbio">Tap the bookmark on any outfit to keep it here. Handy for collecting looks from different accounts.</div></div>
+    <div><div class="pname">Saved</div><div class="psub" id="pSub">${savedSub()}</div>
+      <div class="pbio">Outfits you bookmarked and players you follow, kept in this browser.</div></div>
     <div class="pside"><div class="pbtns">${favs.length ? `<button class="btng rp" data-act="clearfavs">${ic('trash')}Clear all</button>` : ''}</div></div>`;
   if(anim) replay(p);
 }
@@ -160,6 +161,9 @@ async function openUser(input){
     S.user = {...u, id:String(u.id), friends:fr && fr.count, followers:fo && fo.count, head:rec && rec.head};
     upsertRecent({id:S.user.id, name:u.name, dn:u.displayName, ver:!!u.hasVerifiedBadge, ts:Date.now()});
     await vt(() => { drawProfile(false); chrome(true, true); updateTabs(); });
+    loadFollowers(S.user.id);
+    // a followed player's name and picture stay fresh in the list
+    { const f = follows.find(x => String(x.id) === String(S.user.id)); if(f){ f.name = S.user.name; f.dn = S.user.displayName; if(S.user.head){ f.head = S.user.head; f.ht = Date.now(); } store.set('follows', follows); drawFollowRail(); } }
     setHash(u.name);
     document.title = `${u.displayName} – outfits · Outfit Loader`;
     loadExtras(tok);
@@ -262,3 +266,5 @@ function showWorth(tok){
   el.querySelector('span').textContent = 'priciest outfit';
   countUp(el.querySelector('b'), S.worth, n => `R$ ${fmt(n)}`, 1300);
 }
+
+function savedSub(){ return `${pl(favs.length, 'outfit')} · following ${follows.length}`; }

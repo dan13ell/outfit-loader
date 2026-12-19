@@ -14,12 +14,12 @@ const CCATS = [
   {k:'all', label:'Everything', q:'Category=1'}
 ];
 const CSORTS = [
-  {k:'best', label:'Bestselling', q:'SortType=2&SortAggregation=3'},
-  {k:'rel', label:'Recommended', q:'SortType=0'},
-  {k:'fav', label:'Most favorited', q:'SortType=1&SortAggregation=5'},
-  {k:'new', label:'Newest', q:'SortType=3'},
-  {k:'low', label:'Price: low to high', q:'SortType=4'},
-  {k:'high', label:'Price: high to low', q:'SortType=5'}
+  {k:'best', label:'Bestselling', d:'Sold the most this week', i:'flame', c:'#ff7a45', q:'SortType=2&SortAggregation=3'},
+  {k:'rel', label:'Recommended', d:'What Roblox picks first', i:'star', c:'#f5c542', q:'SortType=0'},
+  {k:'fav', label:'Most favorited', d:'Loved by the most players', i:'heart', c:'#ff4d6d', q:'SortType=1&SortAggregation=5'},
+  {k:'new', label:'Newest', d:'Just came out', i:'clock', c:'#4fd1c5', q:'SortType=3'},
+  {k:'low', label:'Price: low to high', d:'Cheapest first', i:'pup', c:'#5bd18b', q:'SortType=4'},
+  {k:'high', label:'Price: high to low', d:'Priciest first', i:'pdown', c:'#9a7bff', q:'SortType=5'}
 ];
 const CAT = {cat:'acc', sort:'best', kw:'', free:false, cursor:'', more:true, busy:false, tok:0, map:{}, shown:0, item:null, posts:[], pnext:0, pbusy:false, ptok:0};
 
@@ -36,8 +36,24 @@ function drawCtabs(){
   $('#ctabs').innerHTML = CCATS.map(t => `<button class="ctab rp ${t.k === CAT.cat ? 'on' : ''}" data-ctab="${t.k}" role="tab" aria-selected="${t.k === CAT.cat}">${t.label}</button>`).join('');
   const bar = $('#ctools');
   if(bar) bar.innerHTML = `<form class="csearch" id="catSearch">${ic('search')}<input id="catKw" type="search" placeholder="Search the catalog" value="${esc(CAT.kw)}" autocomplete="off" enterkeyhint="search"></form>
-    <label class="csort">${ic('sort')}<select id="catSort" aria-label="Sort">${CSORTS.map(s => `<option value="${s.k}" ${s.k === CAT.sort ? 'selected' : ''}>${s.label}</option>`).join('')}</select></label>
+    <div class="csortw">${sortBtn()}</div>
     <button class="ctab cfree rp ${CAT.free ? 'on' : ''}" data-cfree aria-pressed="${CAT.free}">${CAT.free ? 'Free items shown' : 'Show free items'}</button>`;
+}
+function sortBtn(){
+  const s = CSORTS.find(x => x.k === CAT.sort);
+  return `<button class="csortb rp" id="catSortB" aria-haspopup="listbox" aria-expanded="false" style="--sc:${s.c}"><span class="csi">${ic(s.i)}</span><span class="csl"><small>Sort by</small><b>${s.label}</b></span>${ic('chevD', 'csc')}</button>`;
+}
+function openSortMenu(){
+  closeSortMenu();
+  const w = $('.csortw'); if(!w) return;
+  w.insertAdjacentHTML('beforeend', `<div class="cmenu" role="listbox">${CSORTS.map((s, i) => `<button class="cmo rp ${s.k === CAT.sort ? 'on' : ''}" data-csort="${s.k}" role="option" aria-selected="${s.k === CAT.sort}" style="--sc:${s.c};--i:${i}"><span class="csi">${ic(s.i)}</span><span><b>${s.label}</b><small>${s.d}</small></span>${s.k === CAT.sort ? ic('check', 'cmk') : ''}</button>`).join('')}</div>`);
+  $('#catSortB').setAttribute('aria-expanded', 'true');
+  requestAnimationFrame(() => { const m = $('.cmenu'); if(m) m.classList.add('open'); });
+}
+function closeSortMenu(){
+  const m = $('.cmenu'); if(!m) return;
+  const b = $('#catSortB'); if(b) b.setAttribute('aria-expanded', 'false');
+  m.classList.remove('open'); m.classList.add('closing'); setTimeout(() => m.remove(), reduced ? 0 : 180);
 }
 function catPrice(it){
   const lim = (it.itemRestrictions || []).some(r => /Limited|Collectible/.test(r)) && it.lowestResalePrice > 0;
@@ -193,9 +209,13 @@ document.addEventListener('click', e => {
   if(tb){ e.stopPropagation(); if(tb.dataset.ctab !== CAT.cat){ CAT.cat = tb.dataset.ctab; drawCtabs(); loadCat(true); } return; }
   const ci = t.closest('[data-citem]');
   if(ci){ e.stopPropagation(); e.preventDefault(); openCatItem(ci.dataset.citem); return; }
+  if(t.closest('#catSortB')){ e.stopPropagation(); $('.cmenu.open') ? closeSortMenu() : openSortMenu(); return; }
+  const so = t.closest('[data-csort]');
+  if(so){ e.stopPropagation(); const k = so.dataset.csort; closeSortMenu(); if(k !== CAT.sort){ CAT.sort = k; $('.csortw').innerHTML = sortBtn(); const b = $('#catSortB'); if(b && !reduced) b.animate([{transform:'scale(.94)'}, {transform:'scale(1.04)'}, {transform:'none'}], {duration:380, easing:'cubic-bezier(.3,1.6,.5,1)'}); loadCat(true); } return; }
+  if($('.cmenu') && !t.closest('.cmenu')) closeSortMenu();
   if(t.closest('[data-cfree]')){ e.stopPropagation(); CAT.free = !CAT.free; drawCtabs(); loadCat(true); return; }
   if(t.closest('[data-cmore]')){ e.stopPropagation(); loadCat(false); return; }
   if(t.closest('[data-cpmore]')){ e.stopPropagation(); loadCatPosts(); }
 }, true);
-document.addEventListener('change', e => { if(e.target.id === 'catSort'){ CAT.sort = e.target.value; loadCat(true); } });
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && $('.cmenu')) closeSortMenu(); });
 document.addEventListener('submit', e => { if(e.target.id === 'catSearch'){ e.preventDefault(); CAT.kw = $('#catKw').value.trim().slice(0, 50); $('#catKw').blur(); loadCat(true); } });

@@ -89,3 +89,24 @@ html.calm .lg-spark,html.calm .lg-hook,html.calm .lg-shirt{animation:none!import
 @keyframes tagIn{from{opacity:0;transform:translateY(6px) scale(.9)}}
 html.calm #feed .msg:hover .ph img.ld{animation:none}
 .lm .lgo{width:100%!important;height:100%!important}
+
+/* ================= taps on Like, Save, Download, Item IDs, Studio ================= */
+.acts .act::after{content:'';position:absolute;left:50%;top:22px;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid currentColor;opacity:0;pointer-events:none}
+.acts .act.tap::after{animation:tapRing .6s var(--out)}
+@keyframes tapRing{0%{opacity:.55;transform:scale(.4)}100%{opacity:0;transform:scale(1.6)}}
+.acts .act .i{transition:transform .2s}
+.acts .act:active .i{transform:scale(.82)}
+.acts .act.tap .i{animation:tapPop .55s cubic-bezier(.3,1.7,.5,1)}
+@keyframes tapPop{0%{transform:scale(.8)}45%{transform:scale(1.28)}100%{transform:scale(1)}}
+.acts .act.tap-fav.on .i{animation:tapDrop .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes tapDrop{0%{transform:translateY(-10px) scaleY(1.2)}55%{transform:translateY(2px) scaleY(.85)}100%{transform:none}}
+.acts .act.tap-dl .i{animation:tapDown .6s var(--out)}
+@keyframes tapDown{0%{transform:none}35%{transform:translateY(7px);opacity:.3}36%{transform:translateY(-8px);opacity:0}100%{transform:none;opacity:1}}
+.acts .act.tap-like.on .i{animation:tapHeart .6s cubic-bezier(.3,1.8,.5,1)}
+@keyframes tapHeart{0%{transform:scale(.6)}40%{transform:scale(1.4) rotate(-8deg)}70%{transform:scale(.92) rotate(4deg)}100%{transform:scale(1)}}
+.acts .act.done,.acts .act.done .i{color:var(--green)}
+.acts .act .tick{animation:tickIn .4s cubic-bezier(.3,1.7,.5,1)}
+.acts .act .tick path{stroke-dasharray:24;stroke-dashoffset:24;animation:tickDraw .35s .05s var(--out) forwards}
+@keyframes tickIn{from{transform:scale(.5) rotate(-30deg)}}
+@keyframes tickDraw{to{stroke-dashoffset:0}}
+html.calm .acts .act::after,html.calm .acts .act .i,html.calm .acts .act .tick,html.calm .acts .act .tick path{animation:none!important;stroke-dashoffset:0}

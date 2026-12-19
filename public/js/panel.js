@@ -25,7 +25,7 @@ function toggleFav(id, burstOn){
     const s = b.querySelector('span'); if(s && b.classList.contains('act')) s.textContent = adding ? 'Saved' : 'Save';
   });
   if(S.mode === 'favs'){
-    const s = $('#pSub'); if(s) s.textContent = `${pl(favs.length, 'outfit')} · kept in this browser`;
+    const s = $('#pSub'); if(s) s.textContent = savedSub();
     const c = cardOf(id);
     if(!adding && c && !reduced){ c.classList.add('out'); setTimeout(() => renderFeed(), 280); } else renderFeed();
   }
