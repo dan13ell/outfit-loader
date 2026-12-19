@@ -109,7 +109,8 @@ async function rbRaw(sub, path, method, body, low, once, bg){
   // for that Roblox service only, and the next route is used at once instead of waiting.
   // Explore's background search never uses the site's Worker, so it can't slow anyone else down.
   let list = proxies().filter(px => method === 'GET' || px.post);
-  if(bg && list.length > 1) list = list.filter(px => px.name !== 'This site');
+  // Explore's requests are spread between this site's Worker and RoProxy, so neither gets all of them
+  if(bg && list[0].name === 'This site' && list.length > 2 && Math.random() < .5) list = [list[1], list[0], ...list.slice(2)];
   let lastErr;
   for(let a = 0; a < (low ? 7 : 6); a++){
     let px = null, wait = Infinity;

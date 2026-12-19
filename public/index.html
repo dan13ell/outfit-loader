@@ -66,15 +66,15 @@
           <div class="schips" id="peers"></div>
         </div>
         <div class="fbar rv">
-          <div class="seg2" id="ftabs" role="tablist"><span class="sind" id="sind"></span><button data-ftab="foryou" role="tab">For you</button><button data-ftab="top" role="tab">Most liked</button><button data-ftab="value" role="tab">Most expensive</button></div>
-          <button class="fmin rp" id="fMin" aria-label="Minimum outfit value"></button><button class="ib rp" id="feedShuffle" data-ic="dice" aria-label="Shuffle" title="Shuffle"></button>
+          <div class="seg2" id="ftabs" role="tablist"><span class="sind" id="sind"></span><button data-ftab="foryou" role="tab">For you</button><button data-ftab="top" role="tab">Most liked</button></div>
+          <button class="ib rp" id="feedShuffle" data-ic="dice" aria-label="Shuffle" title="Shuffle"></button>
         </div>
         <div class="fnote" id="fnote"></div>
         <div class="pgrid" id="pfeed"></div>
         <div class="fmore" id="fmore"></div>
       </div>
       <aside class="rrail">
-        <div class="card asec rv"><div class="ash"><h3>Most valuable items <span class="emo" data-emo="1f911" aria-hidden="true"></span></h3><span class="muted" id="trendN"></span></div><div id="trend"></div></div>
+        <div class="card asec rv"><div class="ash"><h3>Trending in Explore <span class="emo" data-emo="1f525" aria-hidden="true"></span></h3><span class="muted" id="trendN"></span></div><div id="trend"></div></div>
         <div class="card asec rv"><h3>How it works <span class="emo" data-emo="1f913" aria-hidden="true"></span></h3>
           <div class="arow"><div class="sn">1</div><div><b>Search a player</b><p>Username, display name, user ID or profile link.</p></div></div>
           <div class="arow"><div class="sn">2</div><div><b>Browse their outfits</b><p>Every saved outfit, plus the ones that come with bundles.</p></div></div>
@@ -84,7 +84,7 @@
           <div class="faq">
             <details><summary>Is this an official Roblox tool?<span data-ic="chevD"></span></summary><div class="fa"><div class="fai">No. It’s an unofficial fan-made page and it only reads information that Roblox already shows publicly.</div></div></details>
             <details><summary>How do likes work?<span data-ic="chevD"></span></summary><div class="fa"><div class="fai">Likes are shared by everyone who uses Outfit Loader. Tap the heart or double-click an outfit. They are counted on this page only, not on Roblox.</div></div></details>
-            <details><summary>Why are free avatars left out?<span data-ic="chevD"></span></summary><div class="fa"><div class="fai">Explore only shows outfits worth R$ 500 or more by default, so you see outfits people put real work into. Change the minimum with the price button above the feed. Searching a player still shows all of their outfits.</div></div></details>
+            <details><summary>Why are free avatars left out?<span data-ic="chevD"></span></summary><div class="fa"><div class="fai">Explore skips players who still wear a default avatar, so you see looks people actually put together. Searching a player still shows all of their outfits.</div></div></details>
             <details><summary>Why is it sometimes slow?<span data-ic="chevD"></span></summary><div class="fa"><div class="fai">Roblox doesn’t let other websites read its data straight from the browser, so the page goes through a shared proxy that Roblox slows down when it gets busy. The page waits and switches to a backup on its own, and remembers what it already loaded. Your own free Cloudflare proxy in Settings makes it fast all the time.</div></div></details>
             <details><summary>Can it see private or deleted outfits?<span data-ic="chevD"></span></summary><div class="fa"><div class="fai">No. You only see the outfits Roblox lists publicly for that account.</div></div></details>
             <details><summary>Does it store anything about me?<span data-ic="chevD"></span></summary><div class="fa"><div class="fai">Saved outfits, recent searches, settings and a short-lived cache stay in this browser. Only your likes are sent, as anonymous counts.</div></div></details>
@@ -164,7 +164,6 @@
 <script src="/js/grid.js"></script>
 <script src="/js/extras.js"></script>
 <script src="/js/likes.js"></script>
-<script src="/js/data.js"></script>
 <script src="/js/explore.js"></script>
 <script src="/js/panel.js"></script>
 <script src="/js/viewer.js"></script>

@@ -36,8 +36,7 @@ public/              web, jak ho Cloudflare posílá prohlížeči
     grid.js          mřížka outfitů a karty o hráči
     extras.js        ceny outfitů, zobrazení, skupiny
     likes.js         lajky
-    data.js          předem ověřené outfity pro Explore a známé ceny
-    explore.js       feed Explore
+    explore.js       feed Explore: náhodní hráči a co mají na sobě, po 20
     panel.js         uložené outfity, boční panel s detailem
     viewer.js        prohlížeč obrázků, stahování, koláž
     controls.js      tlačítka, nastavení, zkratky

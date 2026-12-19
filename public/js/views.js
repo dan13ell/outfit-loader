@@ -229,6 +229,8 @@ function ensureDetails(tab){
 }
 async function getDetail(id, low, bg){
   if(S.det[id]) return S.det[id];
+  // a post from Explore is what that player wears right now
+  if(String(id).startsWith('look-')) return (S.det[id] = await rb('avatar', `/v2/avatar/users/${String(id).slice(5)}/avatar`, {low:!!low}));
   const d = await rb('avatar', `/v3/outfits/${id}/details`, {low:!!low, bg:!!bg});
   S.det[id] = d;
   return d;
