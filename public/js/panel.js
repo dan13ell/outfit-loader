@@ -153,7 +153,7 @@ async function drawOutfit(dir){
       ${id.startsWith('cur-') ? '' : `<button class="act rp lk2 ${LIKE.mine.has(id) ? 'on' : ''}" data-like="${esc(id)}">${ic('heart')}<span>Like</span></button><button class="act rp ${isFav(id) ? 'on' : ''}" data-fav="${esc(id)}">${ic('bookmark')}<span>${isFav(id) ? 'Saved' : 'Save'}</span></button>`}
       <button class="act rp" data-do="dl">${ic('dl')}<span>Download</span></button>
       <button class="act rp" data-do="ids">${ic('copy')}<span>Item IDs</span></button>
-      <button class="act rp" data-do="lua">${ic('code')}<span>Studio code</span></button>
+      <button class="act rp" data-do="lua" title="Copy the Roblox Studio code">${ic('code')}<span>Studio</span></button>
     </div>
     <div id="oBody"><div class="spin-row"><span class="spin"></span></div></div></div>`;
   let d;
