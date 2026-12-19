@@ -44,9 +44,9 @@
 .sdrop .smodes .smode:hover{color:var(--text)}
 .sdrop .smodes .smode.on{background:var(--side);color:var(--text);box-shadow:0 2px 8px -3px rgba(0,0,0,.4)}
 .sdrop .utag{margin-left:6px;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary)}
-.sdrop .ci.sk{pointer-events:none}
-.sdrop .ci.sk .cb{display:flex;flex-direction:column;gap:7px}
-.sdrop .ci.sk .skl{height:10px}
+.sdrop .ci.csk{pointer-events:none}
+.sdrop .ci.csk .cb{display:flex;flex-direction:column;gap:7px}
+.sdrop .ci.csk .skl{height:10px}
 .sdrop .ci.sall{display:flex;align-items:center;gap:10px;width:calc(100% - 16px);margin:6px 8px 4px;padding:0 12px;height:42px;border-radius:12px;border:0;background:var(--chip);color:var(--text);font:600 14px inherit;font-family:inherit;cursor:pointer;text-align:left}
 .sdrop .ci.sall .i{width:17px;height:17px;color:var(--primary);flex:none}
 .sdrop .ci.sall span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

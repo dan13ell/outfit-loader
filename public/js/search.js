@@ -103,7 +103,7 @@ function renderSearch(src = 'top'){
     if(SR.q !== v){ SR = {q:v, items:[], loading:true}; clearTimeout(srT); srT = setTimeout(() => fetchSR(v, src), 220); }
     const list = srPick(SR.items, v);
     const hasUser = list.some(u => u.name.toLowerCase() === p.name.toLowerCase());
-    h += SR.loading && !SR.items.length ? Array.from({length:4}, () => `<div class="ci sk"><div class="av" data-wait></div><div class="cb"><div class="skl" style="width:46%"></div><div class="skl" style="width:30%"></div></div></div>`).join('') :
+    h += SR.loading && !SR.items.length ? Array.from({length:4}, () => `<div class="ci csk"><div class="av" data-wait></div><div class="cb"><div class="skl" style="width:46%"></div><div class="skl" style="width:30%"></div></div></div>`).join('') :
       list.length ? list.map(u => userRow(u, v)).join('') :
       `<div class="hint">${SR.err ? 'Roblox search is busy right now. Press Enter to try again.' : `Nobody found for “${esc(v)}”. Display names are found best when typed in full.`}</div>`;
     if(!hasUser && !SR.loading && /^[A-Za-z0-9_]{3,20}$/.test(p.name)) h += `<button class="ci rp" role="option" data-open="@${esc(p.name)}"><div class="av av-ic">${ic('at')}</div><div class="cb"><div class="top2"><span class="nm">@${esc(p.name)}</span></div><div class="sub">Open this exact username</div></div></button>`;

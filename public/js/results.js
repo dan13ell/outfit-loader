@@ -20,7 +20,7 @@ function openResults(q){
   drawTabs();
   loadResults();
 }
-const resSkel = n => Array.from({length:n}, () => `<div class="rrow sk"><div class="av" data-wait></div><div class="rtx"><div class="skl" style="width:42%"></div><div class="skl" style="width:28%"></div></div></div>`).join('');
+const resSkel = n => Array.from({length:n}, () => `<div class="rrow rsk"><div class="av" data-wait></div><div class="rtx"><div class="skl" style="width:42%"></div><div class="skl" style="width:28%"></div></div></div>`).join('');
 
 // which group a player falls in for the chosen tab: 0 exact username, 1 exact display name, 2 starts with, 3 contains, 9 not shown
 function resGroup(u, q){
