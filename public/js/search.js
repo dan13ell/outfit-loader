@@ -58,65 +58,73 @@ function recentRow(r){
     <div class="cb"><div class="top2"><span class="nm">${esc(r.dn || r.name)}</span>${r.ver ? VER : ''}</div><div class="sub">@${esc(r.name)}${r.saved != null ? ' · ' + pl(r.saved, 'saved outfit') : ''}</div></div>
     <button class="x" data-rm="${esc(r.name)}" aria-label="Remove from recent">${ic('close')}</button></div>`;
 }
-/* search by username, by display name, or both */
+/* search by username, by display name, or both (the filter lives on the results page) */
 let SMODE = store.get('smode', 'all');
-const SMODES = [['all', 'All'], ['user', 'Username'], ['dn', 'Display name']];
-// the matching part of a name is marked
+const SMODES = [['all', 'All'], ['dn', 'Display name'], ['user', 'Username']];
+// the matching part of a name is drawn in the accent colour
 function hl(t, v){
   t = String(t || ''); const i = v ? t.toLowerCase().indexOf(v.toLowerCase()) : -1;
   return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + v.length)) + '</mark>' + esc(t.slice(i + v.length));
 }
+// a picture that is still loading shows a soft grey circle, not a coloured letter
+const HIMG = {};
+const avWait = u => { if(u.img === undefined && String(u.id) in HIMG) u.img = HIMG[String(u.id)]; return avHtml(u.displayName || u.name, u.img, `data-uid="${esc(u.id)}"` + (u.img === undefined ? ' data-wait' : '')); };
 function userRow(u, v){
-  const by = v && SMODE === 'dn' ? 'dn' : v && SMODE === 'user' ? 'user' : '';
-  return `<button class="ci rp" role="option" data-open="${esc(u.name)}">${avHtml(u.displayName || u.name, u.img, `data-uid="${esc(u.id)}"`)}<div class="cb"><div class="top2"><span class="nm">${by === 'user' ? esc(u.displayName || u.name) : hl(u.displayName || u.name, v)}</span>${u.hasVerifiedBadge ? VER : ''}</div><div class="sub">@${by === 'dn' ? esc(u.name) : hl(u.name, v)}</div></div></button>`;
+  const un = u.name.toLowerCase() === v.toLowerCase().replace(/^@/, '');
+  return `<button class="ci rp" role="option" data-open="${esc(u.name)}">${avWait(u)}<div class="cb"><div class="top2"><span class="nm">${hl(u.displayName || u.name, v)}</span>${u.hasVerifiedBadge ? VER : ''}${un ? '<span class="utag">Username</span>' : ''}</div><div class="sub">@${hl(u.name, v)}</div></div></button>`;
 }
-// the accounts that fit the chosen mode, the closest match first
+// closest names first: exact username, exact display name, starts with, contains
+function nameScore(u, q){
+  q = q.toLowerCase().replace(/^@/, '');
+  const n = u.name.toLowerCase(), d = (u.displayName || '').toLowerCase();
+  if(n === q) return 0;
+  if(d === q) return 1;
+  if(n.startsWith(q) || d.startsWith(q)) return 2;
+  if(n.includes(q) || d.includes(q)) return 3;
+  return 4;
+}
 function srPick(items, v){
-  const q = v.toLowerCase().replace(/^@/, '');
-  const key = u => SMODE === 'dn' ? (u.displayName || '').toLowerCase() : SMODE === 'user' ? u.name.toLowerCase() : null;
-  const score = u => {
-    const ks = SMODE === 'all' ? [u.name.toLowerCase(), (u.displayName || '').toLowerCase()] : [key(u)];
-    return Math.min(...ks.map(k => k === q ? 0 : k.startsWith(q) ? 1 : k.includes(q) ? 2 : 9));
-  };
-  return items.map(u => ({u, s:score(u)})).filter(x => SMODE === 'all' || x.s < 9).sort((a, b) => a.s - b.s).map(x => x.u).slice(0, 8);
-}
-function smodesHtml(src){
-  return `<div class="smodes" role="tablist" aria-label="Search by">${SMODES.map(([k, l]) => `<button type="button" class="smode ${SMODE === k ? 'on' : ''}" data-smode="${k}" data-src="${src}" role="tab" aria-selected="${SMODE === k}">${l}</button>`).join('')}</div>`;
+  return items.map((u, i) => ({u, s:nameScore(u, v) * 1000 + i})).sort((a, b) => a.s - b.s).map(x => x.u).slice(0, 6);
 }
 function renderSearch(src = 'top'){
   const inp = src === 'hero' ? $('#hq') : sq, L = $(src === 'hero' ? '#hdrop' : '#sdrop');
   if(!inp || !L) return;
   const v = inp.value.trim();
   kbI = -1;
-  const modes = smodesHtml(src);
   if(!v){
-    L.innerHTML = modes + (src === 'top' && recents.length ? `<div class="stitle"><span>Recent</span><button class="lnk" data-clear-recent>Clear all</button></div>${recents.slice(0, 8).map(recentRow).join('')}` :
-      `<div class="hint">${SMODE === 'dn' ? 'Type the name players see above someone’s head, like “Cool Guy 2”.' : SMODE === 'user' ? 'Type the exact username, the one after @.' : 'Type a Roblox username, display name, user ID or a profile link, then press Enter.'}</div>`);
+    L.innerHTML = src === 'top' && recents.length ? `<div class="stitle"><span>Recent</span><button class="lnk" data-clear-recent>Clear all</button></div>${recents.slice(0, 8).map(recentRow).join('')}` :
+      `<div class="hint">Type a username or a display name, then press Enter to see every player with it. A user ID or a profile link works too.</div>`;
     return;
   }
   const p = parseInput(v);
-  let h = modes;
-  if(SMODE !== 'dn' || p.id) h += `<button class="ci rp" role="option" data-open="${esc(v)}"><div class="av av-ic">${ic(p.id ? 'hash' : 'at')}</div><div class="cb"><div class="top2"><span class="nm">${p.id ? `User ID ${esc(p.id)}` : `@${esc(p.name)}`}</span></div><div class="sub">${p.id ? 'Open this account' : 'Open this exact username'}</div></div></button>`;
-  if(p.name && v.length >= (SMODE === 'dn' ? 2 : 3)){
-    if(SR.q !== v){ SR = {q:v, items:[], loading:true}; clearTimeout(srT); srT = setTimeout(() => fetchSR(v, src), 380); }
+  if(p.id){ L.innerHTML = `<button class="ci rp" role="option" data-open="${esc(v)}"><div class="av av-ic">${ic('hash')}</div><div class="cb"><div class="top2"><span class="nm">User ID ${esc(p.id)}</span></div><div class="sub">Open this account</div></div></button>`; return; }
+  let h = '';
+  if(p.name && v.length >= 2){
+    if(SR.q !== v){ SR = {q:v, items:[], loading:true}; clearTimeout(srT); srT = setTimeout(() => fetchSR(v, src), 220); }
     const list = srPick(SR.items, v);
-    if(SMODE !== 'user') h += `<button class="ci rp sall" role="option" data-results="${esc(v)}"><div class="av av-ic">${ic('people')}</div><div class="cb"><div class="top2"><span class="nm">See everyone called “${esc(v)}”</span></div><div class="sub">All players with this ${SMODE === 'dn' ? 'display name' : 'name'}</div></div></button>`;
-    h += `<div class="stitle"><span>${SMODE === 'dn' ? 'Players with this display name' : SMODE === 'user' ? 'Usernames' : 'Accounts'}</span></div>` + (SR.loading ? '<div class="spin-row"><span class="spin"></span></div>' :
-      list.length ? `<div style="animation:fadeIn .3s">${list.map(u => userRow(u, v)).join('')}</div>` :
-      `<div class="hint">${SR.err ? 'Search is busy right now. Press Enter to load the exact username instead.' : SMODE === 'dn' ? `Nobody found with the display name “${esc(v)}”. Roblox finds display names best when they’re typed in full.` : `No accounts found for “${esc(v)}”.`}</div>`);
-  }
+    const hasUser = list.some(u => u.name.toLowerCase() === p.name.toLowerCase());
+    h += SR.loading && !SR.items.length ? Array.from({length:4}, () => `<div class="ci sk"><div class="av" data-wait></div><div class="cb"><div class="skl" style="width:46%"></div><div class="skl" style="width:30%"></div></div></div>`).join('') :
+      list.length ? list.map(u => userRow(u, v)).join('') :
+      `<div class="hint">${SR.err ? 'Roblox search is busy right now. Press Enter to try again.' : `Nobody found for “${esc(v)}”. Display names are found best when typed in full.`}</div>`;
+    if(!hasUser && !SR.loading && /^[A-Za-z0-9_]{3,20}$/.test(p.name)) h += `<button class="ci rp" role="option" data-open="@${esc(p.name)}"><div class="av av-ic">${ic('at')}</div><div class="cb"><div class="top2"><span class="nm">@${esc(p.name)}</span></div><div class="sub">Open this exact username</div></div></button>`;
+    h += `<button class="ci sall rp" role="option" data-results="${esc(v)}">${ic('search')}<span>See all players called “<b>${esc(v)}</b>”</span><kbd>Enter</kbd></button>`;
+  } else h = `<button class="ci rp" role="option" data-open="${esc(v)}"><div class="av av-ic">${ic('at')}</div><div class="cb"><div class="top2"><span class="nm">@${esc(p.name || v)}</span></div><div class="sub">Open this exact username</div></div></button>`;
   L.innerHTML = h;
+  fillHeads(L, list0(L));
 }
+// the accounts in a list whose picture is not on screen yet
+const list0 = L => [...L.querySelectorAll('[data-wait][data-uid]')].map(a => SR.items.find(u => String(u.id) === a.dataset.uid)).filter(Boolean);
+// the dropdown asks for the same 100 names as the results page, so pressing Enter shows them at once
+const searchUrl = (q, cursor) => `/v1/users/search?keyword=${encodeURIComponent(q)}&limit=100${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`;
 async function fetchSR(v, src = 'top'){
   const t = ++srTok;
   let items = [], err = false;
   try{
-    const d = await rb('users', `/v1/users/search?keyword=${encodeURIComponent(v)}&limit=25`);
+    const d = await rb('users', searchUrl(v));
     items = d.data || [];
-    // display names with spaces or symbols: the same words written together is tried too
-    if(SMODE !== 'user' && /[^A-Za-z0-9_]/.test(v)){
+    if(/[^A-Za-z0-9_]/.test(v)){
       const alt = v.replace(/[^A-Za-z0-9_]+/g, '');
-      if(alt.length >= 3 && t === srTok){ const d2 = await rb('users', `/v1/users/search?keyword=${encodeURIComponent(alt)}&limit=25`).catch(() => null); for(const u of (d2 && d2.data) || []) if(!items.some(x => x.id === u.id)) items.push(u); }
+      if(alt.length >= 3 && t === srTok){ const d2 = await rb('users', searchUrl(alt)).catch(() => null); for(const u of (d2 && d2.data) || []) if(!items.some(x => x.id === u.id)) items.push(u); }
     }
   }catch{ err = true; }
   if(t !== srTok) return;
@@ -124,18 +132,29 @@ async function fetchSR(v, src = 'top'){
   const inp = src === 'hero' ? $('#hq') : sq;
   if(inp.value.trim() !== v) return;
   renderSearch(src);
-  fillHeads($(src === 'hero' ? '#hdrop' : '#sdrop'), srPick(items, v));
 }
+// profile pictures: each one is drawn the moment Roblox has it, not when the whole batch is ready
+function paintHead(scope, u){
+  for(const av of scope.querySelectorAll(`[data-uid="${CSS.escape(String(u.id))}"]`)){
+    if(u.img && !av.querySelector('img')){
+      const im = new Image(); im.alt = ''; im.onload = () => av.removeAttribute('data-wait'); im.onerror = () => { im.remove(); av.removeAttribute('data-wait'); };
+      im.src = u.img; av.append(im);
+    } else if(u.img === null) av.removeAttribute('data-wait');
+  }
+}
+// a picture already being fetched is not asked for twice; every list waiting for it gets it
+const HWAIT = {};
 function fillHeads(scope, users){
-  const ids = users.map(u => u.id).filter(Boolean);
-  if(!ids.length) return;
-  thumbs('head', ids, '150x150').then(r => {
-    for(const u of users){
-      u.img = r[String(u.id)];
-      const av = scope.querySelector(`[data-uid="${CSS.escape(String(u.id))}"]`);
-      if(av && u.img && !av.querySelector('img')) av.insertAdjacentHTML('beforeend', `<img src="${esc(u.img)}" alt="" onerror="this.remove()">`);
-    }
-  }).catch(() => {});
+  users = users.filter(u => u && u.id);
+  const by = {}, ask = [];
+  for(const u of users){
+    const id = String(u.id); by[id] = u;
+    if(id in HIMG){ u.img = HIMG[id]; paintHead(scope, u); continue; }
+    if(HWAIT[id]) HWAIT[id].push(scope); else { HWAIT[id] = [scope]; ask.push(id); }
+  }
+  if(!ask.length) return;
+  const done = got => { for(const id in got){ const u = by[id], sc = HWAIT[id] || []; delete HWAIT[id]; HIMG[id] = got[id] || null; if(!u) continue; u.img = HIMG[id]; for(const s of new Set(sc)) paintHead(s, u); } };
+  thumbs('head', ask, '150x150', done).then(() => { const left = {}; for(const id of ask) if(HWAIT[id]) left[id] = null; done(left); }).catch(() => { const left = {}; for(const id of ask) left[id] = null; done(left); });
 }
 function removeRecent(name){
   recents = recents.filter(r => r.name !== name); saveRecents();
@@ -164,6 +183,6 @@ function updateFavBadge(bump){
 function submitSearch(v){
   v = String(v || '').trim(); if(!v) return;
   const p = parseInput(v);
-  if(p.id || v.startsWith('@') || SMODE === 'user') return openUser(v);
+  if(p.id || v.startsWith('@') || /roblox\.com\//i.test(v)) return openUser(v);
   openResults(v);
 }

@@ -43,7 +43,15 @@
 .sdrop .smodes .smode{flex:1;display:block;text-align:center;padding:0 6px;height:30px;border:0;border-radius:9px;background:none;color:var(--sec);font:600 12.5px inherit;font-family:inherit;cursor:pointer;transition:background .2s,color .2s,box-shadow .2s}
 .sdrop .smodes .smode:hover{color:var(--text)}
 .sdrop .smodes .smode.on{background:var(--side);color:var(--text);box-shadow:0 2px 8px -3px rgba(0,0,0,.4)}
-.sdrop mark{background:color-mix(in srgb,var(--primary) 26%,transparent);color:inherit;border-radius:4px;padding:0 1px}
+.sdrop .utag{margin-left:6px;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary)}
+.sdrop .ci.sk{pointer-events:none}
+.sdrop .ci.sk .cb{display:flex;flex-direction:column;gap:7px}
+.sdrop .ci.sk .skl{height:10px}
+.sdrop .ci.sall{display:flex;align-items:center;gap:10px;width:calc(100% - 16px);margin:6px 8px 4px;padding:0 12px;height:42px;border-radius:12px;border:0;background:var(--chip);color:var(--text);font:600 14px inherit;font-family:inherit;cursor:pointer;text-align:left}
+.sdrop .ci.sall .i{width:17px;height:17px;color:var(--primary);flex:none}
+.sdrop .ci.sall span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sdrop .ci.sall kbd{font:700 11px inherit;font-family:inherit;color:var(--sec);border:1px solid var(--div);border-radius:6px;padding:2px 6px}
+.sdrop .ci.sall:hover,.sdrop .ci.sall.kb{background:var(--hover)}
 /* the big search on the home page gets the same list */
 .hdrop{top:calc(100% + 8px);text-align:left;z-index:20}
 @media(max-width:760px){.hdrop{position:absolute;left:0;right:0;top:calc(100% + 8px)}}

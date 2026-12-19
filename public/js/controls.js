@@ -232,21 +232,6 @@ document.addEventListener('keydown', e => {
   hd.addEventListener('mousedown', e => e.preventDefault());
   hd.addEventListener('click', e => { if(e.target.closest('[data-open]')){ hd.classList.remove('on'); hq.value = ''; hq.blur(); } });
 }
-// the mode buttons keep the box focused and redraw its list
-document.addEventListener('mousedown', e => { if(e.target.closest && e.target.closest('[data-smode]')) e.preventDefault(); }, true);
-document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('[data-smode]');
-  if(!b) return;
-  e.stopPropagation(); e.preventDefault();
-  SMODE = b.dataset.smode; store.set('smode', SMODE);
-  const src = b.dataset.src;
-  renderSearch(src);
-  const inp = src === 'hero' ? $('#hq') : sq;
-  if(SR.items.length) fillHeads($(src === 'hero' ? '#hdrop' : '#sdrop'), srPick(SR.items, inp.value.trim()));
-  inp.placeholder = src === 'hero' ? (SMODE === 'dn' ? 'Search a display name' : SMODE === 'user' ? 'Search a username' : 'Search a username or display name') : inp.placeholder;
-  inp.focus();
-}, true);
-
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-results]');
   if(!b) return;

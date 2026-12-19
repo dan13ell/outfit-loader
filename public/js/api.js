@@ -75,6 +75,7 @@ function ttlFor(sub, path){
   if(sub === 'avatar') return 3e5;
   if(sub === 'users' && /^\/v1\/users\/\d+$/.test(path)) return 18e5;
   if(sub === 'users' && /username-history/.test(path)) return 864e5;
+  if(sub === 'users' && path.startsWith('/v1/users/search')) return 6e5;
   if(sub === 'groups' || sub === 'games' || sub === 'friends') return 18e5;
   return 0;
 }

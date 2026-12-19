@@ -36,7 +36,7 @@ async function roblox(request, url, ctx) {
   }
   if (request.method !== 'GET') return reply('{"errors":[{"message":"Not allowed"}]}', 405);
 
-  const keep = KEEP[sub] || 60;
+  const keep = sub === 'users' && path === '/v1/users/search' ? 900 : KEEP[sub] || 60;
   const hit = MEM.get(target);
   if (hit && hit.until > Date.now()) return reply(hit.body, 200, null, {'Cache-Control': `public, max-age=${keep}`, 'X-Cache': 'memory'});
   let cache = null;
