@@ -9,8 +9,6 @@ $('#hForm').addEventListener('submit', e => {
   if(!v){ $('#hq').focus(); return; }
   $('#hq').value = ''; $('#hq').blur();
   // a style word ("meme", "emo") shows looks in that style; "@meme" still opens the player
-  const st = !v.startsWith('@') && styleFor(v, true);
-  if(st){ pickStyle(st.k, true, v); return; }
   openUser(v);
 });
 $('#themeBtn').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); toggleTheme(r.left + r.width / 2, r.top + r.height / 2); setTimeout(drawThemeBtn, 30); });
@@ -76,7 +74,6 @@ sq.addEventListener('keydown', e => {
   } else if(e.key === 'Enter'){
     e.preventDefault();
     const it = items[kbI];
-    if(it && it.dataset.style){ closeDrop(); sq.blur(); sq.value = ''; pickStyle(it.dataset.style, true); return; }
     const v = it ? it.dataset.open : sq.value.trim();
     if(v) openUser(v);
   } else if(e.key === 'Escape'){ e.stopPropagation(); closeDrop(); sq.blur(); }

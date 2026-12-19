@@ -70,9 +70,7 @@ function renderSearch(){
     return;
   }
   const p = parseInput(v);
-  const st = styleFor(v);
-  let h = st ? `<button class="ci rp sty" role="option" data-style="${st.k}"><div class="av av-ic">${st.e}</div><div class="cb"><div class="top2"><span class="nm">${esc(st.label)} avatars</span></div><div class="sub">Browse looks in this style</div></div></button>` : '';
-  h += `<button class="ci rp" role="option" data-open="${esc(v)}"><div class="av av-ic">${ic(p.id ? 'hash' : 'at')}</div><div class="cb"><div class="top2"><span class="nm">${p.id ? `User ID ${esc(p.id)}` : `@${esc(p.name)}`}</span></div><div class="sub">Press Enter to load this exact account</div></div></button>`;
+  let h = `<button class="ci rp" role="option" data-open="${esc(v)}"><div class="av av-ic">${ic(p.id ? 'hash' : 'at')}</div><div class="cb"><div class="top2"><span class="nm">${p.id ? `User ID ${esc(p.id)}` : `@${esc(p.name)}`}</span></div><div class="sub">Press Enter to load this exact account</div></div></button>`;
   if(p.name && v.length >= 3){
     if(SR.q !== v){ SR = {q:v, items:[], loading:true}; clearTimeout(srT); srT = setTimeout(() => fetchSR(v), 380); }
     h += '<div class="stitle"><span>Accounts</span></div>' + (SR.loading ? '<div class="spin-row"><span class="spin"></span></div>' :

@@ -13,5 +13,6 @@
 - localStorage keys use the prefix `ol.` (settings, favourites, likes, `ol.cid` = anonymous visitor id for likes) and `olc:` (request cache).
 - Explore and likes have a fallback for the page opened from disk (no `/api`): `FAPI` / `LAPI` false → the browser finds players itself and Abacus counts likes.
 - `js/fx.js` + `css/fx.css`: decorative effects only (logo swing, top loading bar, like hearts, save fly-in, picture tilt, title letters, heading decode, shuffle flip, typing "drip" rains players). It wraps `rb`, `toggleLike` and `toggleFav`; everything checks `reduced` / `html.calm`.
-- Style chips (`STY` in `explore.js`): `pickStyle(k)`; the big search turns a bare style word into the style feed (`@word` still opens the player).
+- Catalog (`js/catalog.js`, `css/catalog.css`, routes `/catalog` and `/catalog/<assetId>`, `S.mode = 'catalog'`): Hub tables `items` (aid, name, type, n, img) and `wear` (aid, id, rnd); `/api/items?t=<types>`, `/api/item?id=`, `/api/feed?item=<aid>`, `/api/item-pic` (POST, fills missing pictures, rbxcdn links only). The style chips were removed from the page; the Hub still answers `&q=<style>`.
+- Do not put `scroll-padding-top` on `html`: with the sticky top bar it made every keystroke in the top search scroll the page.
 - Outfit price everywhere (card tag, Most expensive, details, Wearing now) comes from `priceAssets()` in panel.js: body parts, heads, shoes and animations from one bundle count once at the bundle price (`groupAssets`, catalog `/v1/assets/{id}/bundles`).

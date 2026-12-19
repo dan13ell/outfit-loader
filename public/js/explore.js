@@ -118,6 +118,15 @@ function addPosts(list){
   if(sk){ sk.insertAdjacentHTML('beforebegin', html); sk.remove(); } else grid.insertAdjacentHTML('beforeend', html);
   reveal(grid); observeLikes(grid);
   for(const o of list){ if(!o.img) queuePics(o); }
+  // posts that came with no profile picture (outfits liked on a player page) get one too
+  const noHead = list.filter(o => o.img && !o.head && o.uid);
+  if(noHead.length) thumbs('head', [...new Set(noHead.map(o => String(o.uid)))], '150x150').then(r => {
+    for(const o of noHead){
+      if(!r[o.uid]) continue;
+      o.head = r[o.uid];
+      grid.querySelectorAll(`[data-puid="${CSS.escape(String(o.uid))}"]`).forEach(av => { if(!av.querySelector('img')) av.insertAdjacentHTML('beforeend', `<img src="${esc(o.head)}" alt="" onerror="this.remove()">`); });
+    }
+  }).catch(() => {});
 }
 function dropPost(id){
   FEED.items = FEED.items.filter(x => x.id !== id);
@@ -393,11 +402,9 @@ document.addEventListener('click', e => {
   const pm = t.closest('[data-pmenu]');
   if(pm){ e.stopPropagation(); postMenu(pm); return; }
   const ft = t.closest('[data-ftab]');
-  if(ft){ e.stopPropagation(); if(FEED.q){ FEED.q = ''; drawStyles(); if(ft.dataset.ftab === FEED.tab){ vt(() => homeFeed(true)); return; } } setFtab(ft.dataset.ftab); return; }
-  const sy = t.closest('[data-style]');
-  if(sy){ e.stopPropagation(); e.preventDefault(); if(sy.closest('#sdrop')){ closeDrop(); sq.blur(); sq.value = ''; } pickStyle(sy.dataset.style, !sy.closest('#schips') && !sy.closest('#fnote')); return; }
+  if(ft){ e.stopPropagation(); setFtab(ft.dataset.ftab); return; }
   const nv = t.closest('[data-nav]');
-  if(nv){ e.stopPropagation(); const k = nv.dataset.nav; if(k === 'home'){ if(S.panel) closePanel(); if(S.mode === 'empty') scrollTo({top:0, behavior: reduced ? 'auto' : 'smooth'}); else goHome(); } else if(k === 'favs') openFavs(); else if(k === 'search'){ scrollTo({top:0}); sq.focus(); } else openSettings(); return; }
+  if(nv){ e.stopPropagation(); const k = nv.dataset.nav; if(k === 'home'){ if(S.panel) closePanel(); if(S.mode === 'empty') scrollTo({top:0, behavior: reduced ? 'auto' : 'smooth'}); else goHome(); } else if(k === 'favs') openFavs(); else if(k === 'catalog'){ if(S.panel) closePanel(); openCatalog(); } else if(k === 'search'){ scrollTo({top:0}); sq.focus(); } else openSettings(); return; }
   if(t.closest('#feedMore')){ e.stopPropagation(); feedMore(); return; }
 }, true);
 addEventListener('resize', () => { if(S.mode === 'empty') paintFtabs(); });
@@ -408,7 +415,7 @@ if(document.fonts) document.fonts.ready.then(() => { if(S.mode === 'empty') pain
 // pictures from Roblox expire after a while; a broken one is asked for again, once
 document.addEventListener('error', e => {
   const im = e.target;
-  if(!(im instanceof HTMLImageElement) || im.dataset.again || !im.closest('#pfeed .post .ph')) return;
+  if(!(im instanceof HTMLImageElement) || im.dataset.again || !im.closest('.pfeed .post .ph')) return;
   im.dataset.again = 1;
   const id = im.closest('.post').dataset.id || '', m = id.match(/^look-(\d+)$/);
   const p = m ? thumbs('body', [m[1]], '420x420').then(r => r[m[1]]) : /^\d+$/.test(id) ? thumbs('outfit', [id], '420x420').then(r => r[id]) : Promise.resolve(null);

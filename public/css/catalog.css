@@ -1,0 +1,51 @@
+/* ================= catalog ================= */
+.catalog{padding:4px 0 40px}
+.chero{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:30px 30px 26px;border-radius:26px;margin-bottom:16px;position:relative;overflow:hidden;
+  background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--primary) 28%,transparent),transparent 60%),radial-gradient(90% 120% at 100% 100%,color-mix(in srgb,var(--gold) 18%,transparent),transparent 60%),var(--side);border:1px solid var(--div);animation:upIn .6s var(--out)}
+.chero h1{font-size:clamp(26px,3.6vw,40px);font-weight:800;letter-spacing:-.03em;margin:12px 0 6px;line-height:1.05}
+.chero p{color:var(--sec);max-width:520px;margin:0}
+.chero .hbadge .i{width:15px;height:15px}
+.cstat{text-align:right;flex:none}
+.cstat b{display:block;font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.cstat span{color:var(--sec);font-size:13px}
+.ctabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 12px;position:sticky;top:64px;z-index:5;background:linear-gradient(var(--bg0) 75%,transparent)}
+.ctabs::-webkit-scrollbar{display:none}
+.ctab{flex:none;height:36px;padding:0 15px;border-radius:99px;border:1px solid var(--div);background:var(--chip);color:var(--text);font:600 13.5px inherit;font-family:inherit;cursor:pointer;transition:background .2s,border-color .2s,color .2s,transform .3s var(--out)}
+.ctab:hover{transform:translateY(-1px);border-color:var(--line2)}
+.ctab.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.ctile{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:18px;background:var(--side);border:1px solid var(--div);color:inherit;font:inherit;text-align:left;cursor:pointer;position:relative;
+  transition:transform .35s var(--out),border-color .2s,box-shadow .35s;animation:tileIn .5s var(--out) backwards;animation-delay:var(--d)}
+.ctile:hover{transform:translateY(-4px);border-color:var(--line2);box-shadow:0 18px 36px -24px rgba(0,0,0,.7)}
+.ctile .cimg{aspect-ratio:1;border-radius:13px;background:var(--phbg);display:grid;place-items:center;overflow:hidden;position:relative}
+.ctile .cimg img{width:82%;height:82%;object-fit:contain;transition:transform .5s var(--out)}
+.ctile:hover .cimg img{transform:scale(1.12) rotate(-4deg)}
+.ctile .cimg .sk{position:absolute;inset:20%;border-radius:12px}
+.crank{position:absolute;top:16px;left:16px;z-index:1;font-size:11px;font-weight:800;padding:2px 7px;border-radius:7px;background:rgba(0,0,0,.45);color:#fff;backdrop-filter:blur(4px)}
+.ctile:nth-child(-n+3) .crank{background:var(--gold);color:#1a1300}
+.cname{font-size:13.5px;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}
+.cmeta{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sec)}
+.cmeta span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpr{color:var(--green);font-weight:700;white-space:nowrap}.cpr.lim{color:var(--gold)}.cpr.off{color:var(--sec);font-weight:500}
+.ctile.skc{pointer-events:none}
+/* one item */
+.cback{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 14px 0 8px;border-radius:99px;border:1px solid var(--div);background:var(--chip);color:var(--text);font:600 13.5px inherit;font-family:inherit;cursor:pointer;margin-bottom:14px}
+.cback .i{width:18px;height:18px}
+.cihero{display:grid;grid-template-columns:220px minmax(0,1fr);gap:26px;align-items:center;padding:22px;border-radius:26px;border:1px solid var(--div);
+  background:radial-gradient(120% 120% at 0% 0%,color-mix(in srgb,var(--primary) 22%,transparent),transparent 65%),var(--side);animation:upIn .55s var(--out)}
+.ciimg{aspect-ratio:1;border-radius:20px;background:var(--phbg);display:grid;place-items:center;overflow:hidden;position:relative}
+.ciimg img{width:86%;height:86%;object-fit:contain;animation:ciFloat 4.5s ease-in-out infinite}
+.ciimg .sk{position:absolute;inset:18%;border-radius:16px}
+@keyframes ciFloat{50%{transform:translateY(-8px) rotate(-2deg)}}
+.citext h1{font-size:clamp(22px,3vw,34px);font-weight:800;letter-spacing:-.025em;margin:12px 0 14px;line-height:1.1}
+.cifacts{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.cifacts div{padding:10px 16px;border-radius:14px;background:var(--chip);border:1px solid var(--div);min-width:110px}
+.cifacts b{display:block;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.cifacts span{font-size:12.5px;color:var(--sec)}
+.citext .btnp{display:inline-flex;align-items:center;gap:8px;text-decoration:none;height:42px;padding:0 18px;border-radius:12px}
+.citext .btnp .i{width:17px;height:17px}
+.cititle{font-size:20px;font-weight:800;letter-spacing:-.02em;margin:26px 2px 12px}
+body.oncat .rrail{display:none}
+@media(max-width:640px){.chero{flex-direction:column;align-items:flex-start;padding:22px 18px}.cstat{text-align:left}.cgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .cihero{grid-template-columns:1fr;padding:16px;gap:14px}.ciimg{max-width:240px;width:100%;margin:0 auto}.ctabs{top:60px}}
+html.calm .ctile,html.calm .ciimg img{animation:none}

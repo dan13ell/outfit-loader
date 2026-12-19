@@ -130,3 +130,4 @@ body.onhome.herovis .top .sbox{opacity:0;transform:translateY(-10px);pointer-eve
 @media(max-width:640px){.pfeed{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .post .phd{padding:8px}.post .pu small,.post [data-share]{display:none}
   .post .pcap{padding:2px 8px 10px;font-size:12.5px}.post .picons{display:none}}
+#exploreSec{width:100%}

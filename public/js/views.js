@@ -2,10 +2,12 @@
 function showView(v){
   $('#extra').classList.toggle('hide', v !== 'user' || S.mode !== 'user');
   $('#welcome').classList.toggle('hide', v !== 'home');
+  $('#catalog').classList.toggle('hide', v !== 'catalog');
+  document.body.classList.toggle('oncat', v === 'catalog');
   document.body.classList.toggle('onhome', v === 'home');
-  $('#prof').classList.toggle('hide', v === 'home');
-  $('#feed').classList.toggle('hide', v === 'home');
-  if(v === 'home') $('#bar').classList.add('hide');
+  $('#prof').classList.toggle('hide', v === 'home' || v === 'catalog');
+  $('#feed').classList.toggle('hide', v === 'home' || v === 'catalog');
+  if(v === 'home' || v === 'catalog') $('#bar').classList.add('hide');
 }
 function chrome(tabs, bar){
   $('#bar').classList.toggle('hide', !bar);
@@ -45,7 +47,7 @@ function go(r, replace){
 const userRoute = n => '/u/' + encodeURIComponent(n);
 function setHash(n){ go(n ? userRoute(n) : '/explore', true); }
 function paintNav(){
-  const k = S.panel === 'settings' ? 'settings' : S.mode === 'favs' ? 'favs' : S.mode === 'empty' ? 'home' : '';
+  const k = S.panel === 'settings' ? 'settings' : S.mode === 'favs' ? 'favs' : S.mode === 'empty' ? 'home' : S.mode === 'catalog' ? 'catalog' : '';
   $$('[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === k));
   const un = S.mode === 'user' && S.user ? S.user.name.toLowerCase() : '';
   $$('#lRecent .lr').forEach(b => b.classList.toggle('on', !!un && b.dataset.open.toLowerCase() === un));
@@ -56,6 +58,7 @@ function handleRoute(){
   try{
     let m;
     if(r === '/settings'){ if(S.panel !== 'settings') openSettings(); }
+    else if((m = r.match(/^\/catalog(?:\/(\d+))?$/))){ if(S.panel) closePanel(); m[1] ? openCatItem(m[1]) : openCatalog(); }
     else if(r === '/saved'){ if(S.panel) closePanel(); if(S.mode !== 'favs') openFavs(); }
     else if((m = r.match(/^\/(?:u\/|@)(.+)$/))){
       if(S.panel) closePanel();
@@ -90,11 +93,11 @@ function drawProfile(anim){
   if(!u) return;
   const sv = S.lists.saved, bu = S.lists.bundles, yr = new Date(u.created).getFullYear();
   const stat = (id, n, l, tab, raw) => tab ? `<button class="stat rp" data-tab="${tab}"><b id="${id}" ${raw != null ? `data-to="${raw}"` : ''}>${raw != null ? 0 : n}</b><span>${l}</span></button>` : `<div class="stat"><b ${raw != null ? `data-to="${raw}" data-f="s"` : ''}>${raw != null ? 0 : n}</b><span>${l}</span></div>`;
-  p.innerHTML = `<div class="pav" ${u.body || u.head ? 'data-viewer-user' : ''} title="View avatar">${avHtml(u.displayName, u.head)}</div>
+  p.innerHTML = `<div class="pbg" aria-hidden="true">${u.body ? `<img src="${esc(u.body)}" alt="">` : ''}</div><div class="pav" ${u.body || u.head ? 'data-viewer-user' : ''} title="View avatar">${avHtml(u.displayName, u.head)}</div>
     <div><div class="pname">${esc(u.displayName)}${u.hasVerifiedBadge ? VER : ''}</div>
       <div class="psub ${sv ? '' : 'act'}" id="pSub">${sv ? `@${esc(u.name)} · joined ${yr}` : '<span class="ldl"><span class="spin"></span>Loading outfits…</span>'}</div>
       ${u.description ? `<div class="pbio">${esc(u.description)}</div>` : ''}
-      <div class="stats">${stat('sSaved', '…', 'saved outfits', 'saved', sv ? sv.length : null)}${stat('sBund', '…', 'from bundles', 'bundles', bu ? bu.length : null)}${u.friends != null ? stat('', '', 'friends', '', u.friends) : ''}${u.followers != null ? stat('', '', 'followers', '', u.followers) : ''}</div></div>
+      <div class="stats">${stat('sSaved', '…', 'saved outfits', 'saved', sv ? sv.length : null)}${stat('sBund', '…', 'from bundles', 'bundles', bu ? bu.length : null)}${u.friends != null ? stat('', '', 'friends', '', u.friends) : ''}${u.followers != null ? stat('', '', 'followers', '', u.followers) : ''}${S.worth ? `<div class="stat sworth"><b>R$ ${fmt(S.worth)}</b><span>priciest outfit</span></div>` : ''}</div></div>
     <div class="pside">${u.body ? `<div class="pbody" data-viewer-user title="View current avatar"><img src="${esc(u.body)}" alt="Current avatar"><span>Wearing now</span></div>` : ''}
       <div class="pbtns"><button class="btng rp" data-act="uinfo">${ic('info')}Info</button><a class="btng rp" href="https://www.roblox.com/users/${encodeURIComponent(u.id)}/profile" target="_blank" rel="noopener">${ic('ext')}Roblox</a></div></div>`;
   $$('#prof [data-to]').forEach(b => countUp(b, +b.dataset.to, b.dataset.f === 's' ? fmtShort : fmt, 1300));
@@ -123,7 +126,7 @@ async function openUser(input){
   const tok = ++S.token;
   closePanel(); closeDrop(); sq.blur(); sq.value = ''; $('#sclear').classList.remove('on');
   go(userRoute(input.replace(/^@/, '')));
-  S.mode = 'user'; S.user = null; S.lists = {}; S.tab = 'saved'; S.q = ''; $('#fq').value = ''; $('#fqClear').classList.add('hide');
+  S.mode = 'user'; S.user = null; S.worth = 0; S.lists = {}; S.tab = 'saved'; S.q = ''; $('#fq').value = ''; $('#fqClear').classList.add('hide');
   const known = recents.find(r => r.name.toLowerCase() === input.replace(/^@/, '').toLowerCase());
   scrollTo({top:0, behavior: reduced ? 'auto' : 'smooth'});
   // the account lookup starts right away, while the page is still switching over
@@ -173,6 +176,7 @@ async function openUser(input){
       S.user.body = r[S.user.id];
       if(S.curOutfit) S.curOutfit.img = S.user.body;
       const ci = $('#cImg'); if(ci && !ci.querySelector('img')) ci.innerHTML = `<img src="${esc(S.user.body)}" alt="Current avatar">`;
+      const bg = $('#prof .pbg'); if(bg && !bg.querySelector('img')) bg.innerHTML = `<img src="${esc(S.user.body)}" alt="">`;
       if(!$('#prof .pbody')) $('#prof .pside').insertAdjacentHTML('afterbegin', `<div class="pbody" data-viewer-user title="View current avatar" style="animation:upIn .5s var(--ease)"><img src="${esc(S.user.body)}" alt="Current avatar"><span>Wearing now</span></div>`);
       if(S.panel === 'user') drawUser();
     }).catch(() => {});
@@ -180,6 +184,9 @@ async function openUser(input){
     loadList('bundles', tok).catch(() => {});
     await pSaved;
     if(tok === S.token) scheduleStats();
+    // every outfit gets its price tag in the background, and the profile shows what the whole wardrobe is worth
+    S.worth = 0;
+    if(tok === S.token && S.lists.saved && S.lists.saved.length && S.lists.saved.length <= 60) setTimeout(() => { if(tok === S.token) priceList(S.lists.saved).then(() => showWorth(tok)).catch(() => {}); }, 1800);
   }catch(e){
     if(tok !== S.token) return;
     console.warn(e);
@@ -242,4 +249,16 @@ function setTab(t){
   updateTabs();
   if(S.lists[t]){ renderFeed(dir); ensureDetails(t); }
   else loadList(t);
+}
+
+function showWorth(tok){
+  if(tok !== S.token || !S.user || !S.lists.saved) return;
+  const vals = S.lists.saved.map(o => S.val[o.id]).filter(v => v != null);
+  if(!vals.length) return;
+  S.worth = Math.max(...vals);
+  const st = $('#prof .stats'); if(!st) return;
+  let el = st.querySelector('.sworth');
+  if(!el){ st.insertAdjacentHTML('beforeend', '<div class="stat sworth"><b>R$ 0</b><span>priciest outfit</span></div>'); el = st.querySelector('.sworth'); }
+  el.querySelector('span').textContent = 'priciest outfit';
+  countUp(el.querySelector('b'), S.worth, n => `R$ ${fmt(n)}`, 1300);
 }

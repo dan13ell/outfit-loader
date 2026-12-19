@@ -35,6 +35,8 @@ STYLES.memes = STYLES.meme; STYLES.kawaii = STYLES.cute; STYLES.gothic = STYLES.
 const DRESSED = new Set([8, 41, 42, 43, 44, 45, 46, 47, 64, 65, 66, 67, 68, 69, 70, 71, 72]);
 const SHOWN = [8, 42, 43, 44, 45, 46, 47, 41, 67, 68, 64, 65, 66, 69, 72, 70, 11, 12, 2];
 const REFILL_EVERY = 2 * 60 * 1000;
+// items that go in the catalog (accessories, clothing, faces, heads); body parts and animations come in bundles
+const ITEM_TYPES = new Set([2, 8, 11, 12, 18, 41, 42, 43, 44, 45, 46, 47, 64, 65, 66, 67, 68, 69, 72, 79]);
 const STYLE_KEYS = ['meme', 'emo', 'goth', 'cute', 'y2k', 'anime', 'preppy', 'sporty', 'fantasy', 'rich', 'streetwear', 'cowboy', 'winter', 'robot', 'animal'];
 const ALIAS = {memes: 'meme', kawaii: 'cute', gothic: 'goth', street: 'streetwear', christmas: 'winter', funny: 'meme', noob: 'meme', scene: 'emo', punk: 'emo', sport: 'sporty', sports: 'sporty', fairy: 'fantasy'};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -97,6 +99,11 @@ export class Hub extends DurableObject {
       this.sql.exec('CREATE INDEX IF NOT EXISTS posts_pic ON posts(pic)');
       this.sql.exec('CREATE TABLE IF NOT EXISTS styles (style TEXT, id TEXT, sc INTEGER, rnd INTEGER, PRIMARY KEY (style, id))');
       this.sql.exec('CREATE INDEX IF NOT EXISTS styles_order ON styles(style, sc DESC, rnd)');
+      // the catalog: how many players wear each item, and who
+      this.sql.exec('CREATE TABLE IF NOT EXISTS items (aid TEXT PRIMARY KEY, name TEXT, type INTEGER, n INTEGER NOT NULL DEFAULT 0, img TEXT)');
+      this.sql.exec('CREATE INDEX IF NOT EXISTS items_n ON items(n DESC)');
+      this.sql.exec('CREATE TABLE IF NOT EXISTS wear (aid TEXT, id TEXT, rnd INTEGER, PRIMARY KEY (aid, id))');
+      this.sql.exec('CREATE INDEX IF NOT EXISTS wear_order ON wear(aid, rnd)');
       // once: fill in what older posts didn't have yet, and start the counters
       if (!this.kv('v2')) {
         for (const r of this.sql.exec('SELECT id, avatar, tags, rnd FROM posts').toArray()) {
@@ -108,12 +115,30 @@ export class Hub extends DurableObject {
         const c = this.sql.exec('SELECT COUNT(*) AS c, IFNULL(SUM(n), 0) AS s FROM posts WHERE img IS NOT NULL').one();
         this.kv('npost', c.c); this.kv('nitems', c.s); this.kv('v2', 1);
       }
+      if (!this.kv('v3')) {
+        for (const r of this.sql.exec('SELECT id, avatar, icons, rnd FROM posts').toArray()) {
+          let a = null, ic = []; try { a = JSON.parse(r.avatar || 'null'); ic = JSON.parse(r.icons || '[]'); } catch (e) {}
+          this.wearing(r.id, a, ic, r.rnd);
+        }
+        this.kv('v3', 1);
+      }
       if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + 3000);
     });
   }
   kv(k, v) {
     if (v === undefined) { const r = this.sql.exec('SELECT v FROM kv WHERE k = ?', k).toArray()[0]; return r ? JSON.parse(r.v) : null; }
     this.sql.exec('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, JSON.stringify(v));
+  }
+  // remember who wears what, for the catalog
+  wearing(id, a, icons, rnd) {
+    const pic = new Map((icons || []).map(x => [String(x.id), x.img]));
+    for (const x of (a && a.assets) || []) {
+      if (!ITEM_TYPES.has(x.assetType.id)) continue;
+      const aid = String(x.id);
+      if (!this.sql.exec('INSERT OR IGNORE INTO wear (aid, id, rnd) VALUES (?, ?, ?)', aid, id, rnd).rowsWritten) continue;
+      this.sql.exec(`INSERT INTO items (aid, name, type, n, img) VALUES (?, ?, ?, 1, ?)
+        ON CONFLICT(aid) DO UPDATE SET n = n + 1, img = IFNULL(items.img, excluded.img)`, aid, String(x.name || '').slice(0, 120), x.assetType.id, pic.get(aid) || null);
+    }
   }
   // kept as running totals, because counting millions of rows on every visit would be slow
   count() { return this.kv('npost') || 0; }
@@ -181,6 +206,7 @@ export class Hub extends DurableObject {
         JSON.stringify({assets: (a.assets || []).map(x => ({id: x.id, name: x.name, assetType: {id: x.assetType.id, name: x.assetType.name}})), bodyColor3s: a.bodyColor3s, bodyColors: a.bodyColors, scales: a.scales, playerAvatarType: a.playerAvatarType}),
         rnd, now, bodies[uid] ? now : 0, tags);
       for (const [k, sc] of stylesOf(tags)) this.sql.exec('INSERT OR REPLACE INTO styles (style, id, sc, rnd) VALUES (?, ?, ?, ?)', k, 'look-' + uid, sc, rnd);
+      this.wearing('look-' + uid, a, sh.map(x => ({id: String(x.id), img: icons[String(x.id)] || null})), rnd);
       if (bodies[uid]) { addP++; addI += (a.assets || []).length; }
     }
     this.bump(addP, addI);
@@ -238,6 +264,13 @@ export class Hub extends DurableObject {
       const seed = Math.abs(+q.get('seed') || 1) % 1000003;
       const cols = `p.id, p.uid, p.user, p.dn, p.ver, p.type, p.n, p.top, p.img, p.head, p.icons, p.avatar, p.created, IFNULL(c.n, 0) AS likes`;
       const out = rows => rows.map(r => this.post(r));
+      // everyone wearing one catalog item
+      const item = q.get('item');
+      if (item && /^\d{1,20}$/.test(item)) {
+        const rows = this.sql.exec(`SELECT ${cols} FROM wear w JOIN posts p ON p.id = w.id LEFT JOIN counts c ON c.id = p.id
+          WHERE w.aid = ? AND p.img IS NOT NULL ORDER BY w.rnd LIMIT ? OFFSET ?`, item, limit, offset).toArray();
+        return json({posts: out(rows), next: rows.length === limit ? offset + limit : null});
+      }
       // looking for a style: posts that wear the most matching items come first
       let word = (q.get('q') || '').toLowerCase().trim().slice(0, 40);
       word = ALIAS[word] || word;
@@ -294,14 +327,37 @@ export class Hub extends DurableObject {
       else changed = this.sql.exec('DELETE FROM likes WHERE id = ? AND client = ?', id, client).rowsWritten;
       if (changed) {
         // outfits liked on a player's page bring a small card with them, so "Most liked" can show them too
-        const meta = b.on && b.meta ? JSON.stringify({name: String(b.meta.name || '').slice(0, 80), img: String(b.meta.img || '').slice(0, 300),
-          user: String(b.meta.user || '').slice(0, 40), dn: String(b.meta.dn || b.meta.user || '').slice(0, 40), uid: String(b.meta.uid || '').slice(0, 20),
+        const meta = b.on && b.meta ? JSON.stringify({name: String(b.meta.name || '').slice(0, 80), img: /^https:\/\/[a-z0-9.]*rbxcdn\.com\//.test(b.meta.img || '') ? String(b.meta.img).slice(0, 300) : '',
+          user: String(b.meta.user || '').slice(0, 40), dn: String(b.meta.dn || b.meta.user || '').slice(0, 40), uid: String(b.meta.uid || '').slice(0, 20), head: /^https:\/\/[a-z0-9.]*rbxcdn\.com\//.test(b.meta.head || '') ? String(b.meta.head).slice(0, 300) : '',
           n: +b.meta.n || 0, type: String(b.meta.type || '').slice(0, 4), top: String(b.meta.name || '').slice(0, 80)}) : null;
         this.sql.exec(`INSERT INTO counts (id, n, meta, t) VALUES (?, ?, ?, ?)
           ON CONFLICT(id) DO UPDATE SET n = MAX(0, n + excluded.n), meta = IFNULL(excluded.meta, meta), t = excluded.t`, id, b.on ? 1 : -1, meta, now);
       }
       const r = this.sql.exec('SELECT n FROM counts WHERE id = ?', id).toArray()[0];
       return json({n: r ? r.n : 0, on: !!b.on});
+    }
+
+    if (p === '/api/items') {
+      const types = (q.get('t') || '').split(',').map(Number).filter(t => ITEM_TYPES.has(t)).slice(0, 12);
+      const limit = Math.min(60, Math.max(1, +q.get('limit') || 40)), offset = Math.max(0, +q.get('offset') || 0);
+      const rows = types.length
+        ? this.sql.exec(`SELECT aid, name, type, n, img FROM items WHERE type IN (${types.map(() => '?').join(',')}) ORDER BY n DESC LIMIT ? OFFSET ?`, ...types, limit, offset).toArray()
+        : this.sql.exec('SELECT aid, name, type, n, img FROM items ORDER BY n DESC LIMIT ? OFFSET ?', limit, offset).toArray();
+      return json({items: rows, next: rows.length === limit ? offset + limit : null});
+    }
+    if (p === '/api/item') {
+      const id = q.get('id') || '';
+      const r = /^\d{1,20}$/.test(id) ? this.sql.exec('SELECT aid, name, type, n, img FROM items WHERE aid = ?', id).toArray()[0] : null;
+      return r ? json(r) : json({error: 'not found'}, 404);
+    }
+    if (p === '/api/item-pic' && request.method === 'POST') {
+      // the page found pictures the feed didn't have; only Roblox's own picture links are kept
+      let b; try { b = await request.json(); } catch (e) { return json({error: 'bad request'}, 400); }
+      let n = 0;
+      for (const [aid, img] of Object.entries(b || {}).slice(0, 60)) {
+        if (/^\d{1,20}$/.test(aid) && /^https:\/\/[a-z0-9.]*rbxcdn\.com\/[\w\-\/.]+$/.test(String(img))) n += this.sql.exec('UPDATE items SET img = ? WHERE aid = ? AND img IS NULL', String(img).slice(0, 300), aid).rowsWritten;
+      }
+      return json({ok: n});
     }
 
     if (p === '/api/trending') {

@@ -7,7 +7,8 @@
 [data-bg=sky]{--phbg:linear-gradient(#7fb8ff,#cfe6ff 68%,#9fd28a 68.5%,#79bd5f)}
 [data-bg=dark]{--phbg:radial-gradient(circle at 50% 40%,#3a3f47,#1c1f24 85%)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html{scroll-padding-top:150px}
+/* room under the sticky top bar when the page scrolls something into view (not on html: that made typing in the top search scroll the page) */
+.msg,.post,section,.sec,.xc{scroll-margin-top:84px}
 body{margin:0;background:var(--w0);color:var(--text);font:15px/1.45 Manrope,system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:clip;transition:color .3s}
 body.lock{overflow:hidden}
 body{transition:color .3s,padding-right .45s var(--ease)}

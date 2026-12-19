@@ -13,7 +13,7 @@ async function priceList(list){
       S.val[o.id] = (await priceAssets(d.assets, true)).sum; done++;
       if(tok !== S.token) return;
       paintMeta(o);
-      const pi = $('#fPill'); if(pi) pi.textContent = `Pricing outfits… ${Math.round(done / list.length * 100)}%`;
+      const pi = S.sort === 'value' && $('#fPill'); if(pi) pi.textContent = `Pricing outfits… ${Math.round(done / list.length * 100)}%`;
     });
   }finally{ S.pricing = false; }
   if(tok === S.token && S.sort === 'value' && S.mode !== 'empty') renderFeed('up');

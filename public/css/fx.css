@@ -18,13 +18,12 @@
 .pfeed .ecard,.pfeed .fend{grid-column:1/-1}
 
 /* ================= small surprises ================= */
-.lm{transform-origin:50% 8%;will-change:transform;display:inline-grid}
 
 /* a thin bar at the top while data loads */
 .tbar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:9999;pointer-events:none;transform:scaleX(0);transform-origin:left;opacity:0;
   background:linear-gradient(90deg,var(--primary),#7cc4ff,var(--primary));background-size:200% 100%;box-shadow:0 0 12px var(--primary)}
-.tbar.on{opacity:1;animation:tbGrow 8s cubic-bezier(.1,.6,.2,1) forwards,tbFlow 1.2s linear infinite}
-.tbar.done{animation:none;transform:scaleX(1);opacity:0;transition:opacity .4s .1s,transform .25s}
+.tbar.on{opacity:1;animation:tbGrow 9s cubic-bezier(.1,.6,.2,1) forwards,tbFlow 1.2s linear infinite}
+.tbar.on.done{animation:tbFlow 1.2s linear infinite;transform:scaleX(1);opacity:0;transition:transform .3s var(--out),opacity .3s .15s}
 @keyframes tbGrow{0%{transform:scaleX(0)}15%{transform:scaleX(.35)}100%{transform:scaleX(.92)}}
 @keyframes tbFlow{to{background-position:-200% 0}}
 
@@ -36,12 +35,16 @@
 .fxrain{position:fixed;top:0;z-index:9997;pointer-events:none;border-radius:50%;background:var(--phbg);box-shadow:0 6px 18px rgba(0,0,0,.3)}
 .fxs{position:fixed;z-index:50;width:10px;height:10px;pointer-events:none;background:var(--primary);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
 
-/* pictures lean towards the mouse, with a shine that follows it */
-.post .ph,#feed .msg .ph{transition:transform .5s var(--out);transform-style:preserve-3d;will-change:transform}
-.post .ph::after,#feed .msg .ph::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;
-  background:radial-gradient(circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.28),transparent 55%);mix-blend-mode:soft-light}
-.post .ph:hover::after,#feed .msg .ph:hover::after{opacity:1}
-.post .ph,#feed .msg .ph{position:relative}
+/* a soft light under the mouse, drawn inside the card so nothing gets cut off */
+.pfeed .post,#feed .msg{position:relative;isolation:isolate}
+.pfeed .post::after,#feed .msg::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;opacity:0;transition:opacity .35s;
+  background:radial-gradient(260px circle at var(--gx,50%) var(--gy,30%),color-mix(in srgb,var(--primary) 16%,transparent),transparent 70%);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary) 0%,transparent)}
+.pfeed .post:hover::after,#feed .msg:hover::after{opacity:1}
+.pfeed .post::before,#feed .msg::before{content:'';position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;z-index:3;opacity:0;transition:opacity .35s;padding:1px;
+  background:radial-gradient(200px circle at var(--gx,50%) var(--gy,30%),color-mix(in srgb,var(--primary) 80%,transparent),transparent 70%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.pfeed .post:hover::before,#feed .msg:hover::before{opacity:1}
 
 /* buttons that follow the mouse a little */
 .btnp,#feedMore,.hdown{transition:translate .25s var(--out),transform .2s,background .2s,box-shadow .2s}
@@ -55,8 +58,34 @@
 
 /* everything above turns itself off with "Turn off animations" */
 html.calm .tbar,html.calm .fxh,html.calm .fxfly,html.calm .fxrain,html.calm .fxs{display:none}
-html.calm .post .ph,html.calm #feed .msg .ph{transform:none!important}
+html.calm .pfeed .post::before,html.calm .pfeed .post::after,html.calm #feed .msg::before,html.calm #feed .msg::after{display:none}
 html.calm .schip{animation:none}
 .schips{flex-wrap:nowrap}
 .hero{overflow:clip}
 @media(max-width:640px){.slab{display:none}.styles{margin:0 -4px 8px}}
+
+/* ================= logo: a hanger whose hook is a loading spinner, with a shirt on it ================= */
+.lm{width:38px!important;height:38px!important;border-radius:12px;background:none!important;transform:none!important;display:block;flex:none;box-shadow:0 8px 20px -8px rgba(91,110,255,.75)!important;transition:box-shadow .3s}
+.logo:hover .lm{transform:none!important;box-shadow:0 10px 26px -8px rgba(123,92,255,.95)!important}
+.lgo{width:100%;height:100%;display:block;overflow:visible}
+.lg-hang{transform-box:view-box;transform-origin:20px 10px;will-change:transform}
+.lg-hook{transform-box:view-box;transform-origin:19.9px 9.4px}
+html.busy .lg-hook{animation:hookSpin .9s linear infinite}
+@keyframes hookSpin{to{transform:rotate(360deg)}}
+.lg-shirt{transform-box:fill-box;transform-origin:50% 0}
+.logo:hover .lg-shirt{animation:shirtFlap .7s var(--out)}
+@keyframes shirtFlap{30%{transform:scaleY(1.06) skewX(-6deg)}60%{transform:scaleY(.97) skewX(4deg)}}
+.lg-spark{transform-box:fill-box;transform-origin:50% 50%;animation:spark 3.2s ease-in-out infinite}
+@keyframes spark{0%,70%,100%{transform:scale(.4) rotate(0deg);opacity:.35}80%{transform:scale(1.25) rotate(90deg);opacity:1}}
+.logo .lt{font-weight:800;letter-spacing:-.03em}
+.logo .lt b{font-weight:800;margin-left:1px;background:linear-gradient(90deg,#5b9bff,#9a7bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+html.calm .lg-spark,html.calm .lg-hook,html.calm .lg-shirt{animation:none!important}
+
+/* outfit cards on a player's page: the avatar hops a little when you point at it */
+#feed .msg .ph img.ld{transition:transform .5s var(--out),filter .4s}
+#feed .msg:hover .ph img.ld{animation:cardHop .7s var(--out);filter:drop-shadow(0 14px 16px rgba(0,0,0,.35))}
+@keyframes cardHop{0%{transform:scale(1.04)}35%{transform:scale(1.09) translateY(-8px) rotate(-2deg)}65%{transform:scale(1.05) translateY(-2px) rotate(1deg)}100%{transform:scale(1.06)}}
+#feed .msg .vtag{animation:tagIn .5s var(--out)}
+@keyframes tagIn{from{opacity:0;transform:translateY(6px) scale(.9)}}
+html.calm #feed .msg:hover .ph img.ld{animation:none}
+.lm .lgo{width:100%!important;height:100%!important}

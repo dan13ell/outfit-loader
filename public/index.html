@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="/css/social.css">
 <link rel="stylesheet" href="/css/shell.css">
 <link rel="stylesheet" href="/css/home.css">
+<link rel="stylesheet" href="/css/catalog.css">
 <link rel="stylesheet" href="/css/fx.css">
 </head>
 <body>
@@ -32,7 +33,7 @@
 
 <header class="top" id="top">
  <div class="tin">
-  <div class="lgw"><a class="logo rp" href="#" id="home" aria-label="Outfit Loader home"><span class="lm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6.2a2 2 0 1 1 2.6 1.9c-.4.1-.6.5-.6.9v.8"/><path d="M12 9.8 3.2 15.6a1.2 1.2 0 0 0 .7 2.2h16.2a1.2 1.2 0 0 0 .7-2.2z"/></svg></span><span class="lt">Outfit Loader</span></a></div>
+  <div class="lgw"><a class="logo rp" href="#" id="home" aria-label="Outfit Loader home"><span class="lm"><svg class="lgo" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lgBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b9bff"/><stop offset="1" stop-color="#7b5cff"/></linearGradient><linearGradient id="lgSh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd76a"/><stop offset="1" stop-color="#ffab3d"/></linearGradient></defs><rect width="40" height="40" rx="12" fill="url(#lgBg)"/><path d="M0 12A12 12 0 0 1 12 0h16a12 12 0 0 1 12 12v2C28 9 12 9 0 16z" fill="#fff" opacity=".12"/><g class="lg-hang"><g class="lg-hook"><path d="M17.3 10.6a3.6 3.6 0 1 1 4.9 2.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="22.4" cy="13.4" r="1.25" fill="#fff"/></g><path d="M20 14.5v1.6M20 16.4 8.6 24.4h22.8z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path class="lg-shirt" d="M14.2 23.4l3.2-1.2c.9 1.5 4.3 1.5 5.2 0l3.2 1.2 3.4 3.8-2.6 2.2-1.3-1.1v6.3c0 .8-.6 1.4-1.4 1.4h-8.2c-.8 0-1.4-.6-1.4-1.4v-6.3l-1.3 1.1-2.6-2.2z" fill="url(#lgSh)" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="18.6" y="27.6" width="2.8" height="2.8" rx=".8" fill="#fff" opacity=".85"/></g><path class="lg-spark" d="M32 7.2l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="#fff"/></svg></span><span class="lt">Outfit<b>Loader</b></span></a></div>
   <div class="sbox" id="sbox">
     <label class="sin"><input id="sq" placeholder="Search Roblox players" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Search Roblox players"><span data-ic="search"></span><button class="sclear" id="sclear" type="button" aria-label="Clear search" data-ic="close"></button></label>
     <div class="sdrop" id="sdrop" role="listbox"></div>
@@ -50,6 +51,7 @@
       <nav class="lrail" id="lrail" aria-label="Main">
         <div class="lnav">
           <button class="ln rp on" data-nav="home"><span data-ic="compass"></span>Explore</button>
+          <button class="ln rp" data-nav="catalog"><span data-ic="tag"></span>Catalog</button>
           <button class="ln rp" data-nav="favs"><span data-ic="bookmark"></span>Saved outfits<span class="lnc" id="lnFav"></span></button>
           <button class="ln rp" data-nav="settings"><span data-ic="gear"></span>Settings</button>
         </div>
@@ -80,7 +82,6 @@
             <button class="ib rp" id="feedShuffle" data-ic="dice" aria-label="Shuffle" title="Shuffle"></button>
           </div>
         </div>
-        <div class="styles" id="styles"><span class="slab">Styles</span><div class="schips" id="schips"></div></div>
         <div class="fnote" id="fnote"></div>
         <div class="pfeed" id="pfeed"></div>
         <div class="fmore" id="fmore"></div>
@@ -115,11 +116,25 @@
     <div class="tools"><button class="ib rp" id="cSort" data-pop data-ic="sort" aria-label="Sort outfits" title="Sort"></button><button class="ib rp" id="cRand" data-ic="dice" aria-label="Random outfit" title="Random outfit"></button><button class="ib rp" id="cView" aria-label="Switch layout" title="Switch layout"></button><button class="ib rp" id="cCol" data-ic="image" aria-label="Save collage as PNG" title="Save collage as PNG"></button></div>
   </div>
   <div id="feed" class="hide"></div>
+  <section class="catalog hide" id="catalog">
+    <div id="catList">
+      <div class="chero"><div><span class="hbadge"><span data-ic="tag"></span>Catalog</span><h1>What players wear the most</h1><p>Every item here is worn by real players in Explore. Pick one to see all their looks with it.</p></div><div class="cstat" id="catStat"></div></div>
+      <div class="ctabs" id="ctabs" role="tablist"></div>
+      <div class="cgrid" id="cgrid"></div>
+      <div class="fmore" id="cmore"></div>
+    </div>
+    <div id="catItem" class="hide">
+      <div class="cihead" id="cihead"></div>
+      <div class="pfeed" id="cfeed"></div>
+      <div class="fmore" id="cfmore"></div>
+    </div>
+  </section>
   <section class="extra hide" id="extra"></section>
 </main>
 </div>
 <nav class="bnav" id="bnav" aria-label="Main">
   <button class="bn rp" data-nav="home"><span data-ic="compass"></span>Explore</button>
+  <button class="bn rp" data-nav="catalog"><span data-ic="tag"></span>Catalog</button>
   <button class="bn rp" data-nav="search"><span data-ic="search"></span>Search</button>
   <button class="bn rp" data-nav="favs"><span data-ic="bookmark"></span>Saved</button>
   <button class="bn rp" data-nav="settings"><span data-ic="gear"></span>Settings</button>
@@ -177,6 +192,7 @@
 <script src="/js/extras.js"></script>
 <script src="/js/likes.js"></script>
 <script src="/js/explore.js"></script>
+<script src="/js/catalog.js"></script>
 <script src="/js/panel.js"></script>
 <script src="/js/viewer.js"></script>
 <script src="/js/controls.js"></script>

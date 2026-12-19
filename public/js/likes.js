@@ -71,7 +71,7 @@ async function toggleLike(id, el){
   if(LAPI){
     // outfits from a player's page bring a small card along, so "Most liked" can show them
     const o = findOutfit(id);
-    const meta = !id.startsWith('look-') && o ? {name:o.name, img:o.img, user:o.user || (S.user ? S.user.name : ''), dn:S.user ? (S.user.displayName || S.user.name) : '', uid:S.user ? String(S.user.id) : '', n:o.n, type:o.type} : null;
+    const meta = !id.startsWith('look-') && o ? {name:o.name, img:o.img, user:o.user || (S.user ? S.user.name : ''), dn:S.user ? (S.user.displayName || S.user.name) : '', uid:S.user ? String(S.user.id) : '', head:S.user && S.user.head || '', n:o.n, type:o.type} : null;
     try{
       const r = await fetch('/api/like', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id, client:CID, on, meta})});
       if(!r.ok) throw new Error(r.status);

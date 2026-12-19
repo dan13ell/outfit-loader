@@ -5,7 +5,7 @@ const FX = {fine: matchMedia('(pointer: fine)').matches};
 
 /* ---------- the hanger in the logo swings when the page moves ---------- */
 (function hanger(){
-  const lm = $('.lm'); if(!lm) return;
+  const lm = $('.lm .lg-hang') || $('.lm'); if(!lm) return;
   let a = 0, v = 0, lastY = scrollY, run = false;
   const tick = () => {
     // a damped spring pulling the hanger back to straight
@@ -15,26 +15,34 @@ const FX = {fine: matchMedia('(pointer: fine)').matches};
   };
   const push = f => { if(reduced) return; v += f; if(!run){ run = true; requestAnimationFrame(tick); } };
   addEventListener('scroll', () => { const d = scrollY - lastY; lastY = scrollY; push(Math.max(-3, Math.min(3, d * .04))); }, {passive:true});
-  lm.parentElement.addEventListener('pointerenter', () => push(5));
+  $('.logo').addEventListener('pointerenter', () => push(9));
   setTimeout(() => push(7), 500);
 })();
 
-/* ---------- a thin bar at the very top while Roblox data is on its way ---------- */
+/* ---------- a thin bar at the very top, only while something is really taking a while ---------- */
 (function topBar(){
   const bar = document.createElement('div'); bar.className = 'tbar'; document.body.append(bar);
-  let n = 0, t = 0;
-  const set = () => {
-    clearTimeout(t);
-    if(n > 0){ bar.classList.remove('done'); bar.classList.add('on'); }
-    else t = setTimeout(() => { bar.classList.add('done'); setTimeout(() => bar.classList.remove('on', 'done'), 420); }, 120);
+  let n = 0, showT = 0, shown = false;
+  const start = () => {
+    if(n++ > 0 || shown) return;
+    // answers from the cache come back at once; the bar waits a moment so they never make it blink
+    clearTimeout(showT);
+    showT = setTimeout(() => { if(n > 0 && !reduced){ shown = true; bar.className = 'tbar on'; root.classList.add('busy'); } }, 400);
+  };
+  const end = () => {
+    if(--n > 0) return;
+    n = 0; clearTimeout(showT);
+    if(!shown) return;
+    // keep it a little, so a quick run of requests is one smooth bar instead of several flashes
+    showT = setTimeout(() => { if(n > 0) return; shown = false; root.classList.remove('busy'); bar.className = 'tbar on done'; setTimeout(() => { if(!shown) bar.className = 'tbar'; }, 450); }, 250);
   };
   const orig = rb;
-  // only requests that someone is waiting for move the bar
   rb = function(sub, path, opts = {}){
-    if(opts.low) return orig(sub, path, opts);
-    n++; set();
+    // only requests that someone is waiting for move the bar
+    if(opts.low || opts.bg) return orig(sub, path, opts);
+    start();
     const p = orig(sub, path, opts);
-    p.then(() => {}, () => {}).finally(() => { n--; set(); });
+    p.then(end, end);
     return p;
   };
 })();
@@ -101,18 +109,14 @@ toggleFav = function(id, burstOn){
   return r;
 };
 
-/* ---------- pictures lean towards the mouse, with a soft shine ---------- */
+/* ---------- a soft light follows the mouse over a card ---------- */
 if(FX.fine){
-  let cur = null;
   document.addEventListener('pointermove', e => {
-    if(reduced){ if(cur){ cur.style.transform = ''; cur = null; } return; }
-    const ph = e.target.closest && e.target.closest('.post .ph, #feed .msg .ph');
-    if(cur && cur !== ph){ cur.style.transform = ''; cur.style.removeProperty('--gx'); cur = null; }
-    if(!ph) return;
-    cur = ph;
-    const r = ph.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-    ph.style.transform = `perspective(900px) rotateX(${(-y * 7).toFixed(2)}deg) rotateY(${(x * 9).toFixed(2)}deg) scale(1.015)`;
-    ph.style.setProperty('--gx', (x + .5) * 100 + '%'); ph.style.setProperty('--gy', (y + .5) * 100 + '%');
+    if(reduced) return;
+    const c = e.target.closest && e.target.closest('.pfeed .post, #feed .msg');
+    if(!c) return;
+    const r = c.getBoundingClientRect();
+    c.style.setProperty('--gx', (e.clientX - r.left) + 'px'); c.style.setProperty('--gy', (e.clientY - r.top) + 'px');
   }, {passive:true});
 }
 
