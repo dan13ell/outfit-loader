@@ -8,7 +8,11 @@ const fmt = n => new Intl.NumberFormat('en-US').format(n);
 const pl = (n, w) => `${fmt(n)} ${w}${n === 1 ? '' : 's'}`;
 const store = {
   get(k, d){ try{ const v = localStorage.getItem('ol.' + k); return v == null ? d : JSON.parse(v); }catch{ return d; } },
-  set(k, v){ try{ localStorage.setItem('ol.' + k, JSON.stringify(v)); }catch{} }
+  set(k, v){
+    const t = JSON.stringify(v);
+    try{ localStorage.setItem('ol.' + k, t); }
+    catch{ try{ const ks = []; for(let i = 0; i < localStorage.length; i++){ const x = localStorage.key(i); if(x && x.startsWith('olc:')) ks.push(x); } ks.slice(0, Math.ceil(ks.length / 2)).forEach(x => localStorage.removeItem(x)); localStorage.setItem('ol.' + k, t); }catch{} }
+  }
 };
 // outfit IDs can be 16 digits long – keep them as strings so no precision is lost
 const J = t => JSON.parse(t.replace(/("(?:id|targetId|userOutfitId|outfitId)"\s*:\s*)(\d{16,})/g, '$1"$2"'));

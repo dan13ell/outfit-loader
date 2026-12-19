@@ -48,6 +48,8 @@ function go(r, replace){
   paintNav();
 }
 const userRoute = n => '/u/' + encodeURIComponent(n);
+// items and bundles open on this site's Catalog page; key is an asset id or 'b' + bundle id
+const catLink = key => routeUrl('/catalog/' + key);
 function setHash(n){ go(n ? userRoute(n) : '/explore', true); }
 function paintNav(){
   const k = S.panel === 'settings' ? 'settings' : S.mode === 'favs' ? 'favs' : S.mode === 'empty' ? 'home' : S.mode === 'catalog' ? 'catalog' : '';

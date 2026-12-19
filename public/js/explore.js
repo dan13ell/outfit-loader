@@ -83,7 +83,7 @@ function postHtml(o, i){
     <div class="phd"><button class="pu" data-open="${esc(o.user)}" title="See all outfits of @${esc(o.user)}">${avHtml(o.dn || o.user, o.head, `data-puid="${esc(o.uid || '')}"`)}<span style="min-width:0"><b>${esc(o.dn || o.user)}${o.ver ? VER : ''}</b><small>@${esc(o.user)}</small></span></button><button class="ib sm rp" data-pmenu="${esc(o.id)}" aria-label="More">${ic('more')}</button></div>
     <div class="ph">${img}</div>
     <div class="pact"><button class="lk" data-like="${esc(o.id)}" aria-label="Like">${ic('heart')}<span class="lkn"></span></button><button class="ib sm rp" data-share="${esc(o.user)}" aria-label="Copy link" title="Copy link">${ic('share')}</button><span class="sp"></span><button class="react ${isFav(o.id) ? 'on' : ''}" data-fav="${esc(o.id)}" aria-label="Save outfit">${ic('bookmark')}</button></div>
-    <div class="pcap"><p>${wear}</p>${icons.length ? `<div class="picons">${icons.map(x => `<a class="pic" href="https://www.roblox.com/catalog/${esc(x.id)}" target="_blank" rel="noopener" title="${esc(x.name)}"><img src="${esc(x.img)}" alt="${esc(x.name)}" loading="lazy"></a>`).join('')}</div>` : ''}${meta ? `<small>${meta}</small>` : ''}</div></article>`;
+    <div class="pcap"><p>${wear}</p>${icons.length ? `<div class="picons">${icons.map(x => `<a class="pic" href="${catLink(esc(x.id))}" data-cat="${esc(x.id)}" title="${esc(x.name)}"><img src="${esc(x.img)}" alt="${esc(x.name)}" loading="lazy"></a>`).join('')}</div>` : ''}${meta ? `<small>${meta}</small>` : ''}</div></article>`;
 }
 function makePost(u, d){
   const as = d.assets || [];
@@ -181,7 +181,7 @@ async function loadApi(){
   FEED.offset = got.next ?? FEED.offset;
   FEED.next = got.next;
   for(const o of posts) if(!FEED.pool.some(x => x.id === o.id)) FEED.pool.push(o);
-  if(posts.length) addPosts(posts);
+  if(posts.length){ addPosts(posts); syncMine(posts.map(o => o.id)); }
   // a page made only of looks already shown: ask for the next one straight away
   else if(got.next != null && FEED.items.length && (FEED.dup = (FEED.dup || 0) + 1) < 4){ setTimeout(loadApi, 0); return; }
   if(posts.length) FEED.dup = 0;
@@ -289,7 +289,7 @@ async function rankTop(){
 let trendKey = '', trendApi = null;
 function trendRows(top){
   const el = $('#trend');
-  el.innerHTML = top.map((x, i) => `<a class="trow" href="https://www.roblox.com/catalog/${esc(x.id)}" target="_blank" rel="noopener" style="animation-delay:${i * 60}ms"><span class="ti" data-tid="${esc(x.id)}">${x.img ? `<img src="${esc(x.img)}" alt="">` : ''}</span><span class="tb"><b title="${esc(x.name)}">${esc(x.name)}</b><small>worn by ${pl(x.n, 'player')}</small></span><span class="tc">#${i + 1}</span></a>`).join('');
+  el.innerHTML = top.map((x, i) => `<a class="trow" href="${catLink(esc(x.id))}" data-cat="${esc(x.id)}" style="animation-delay:${i * 60}ms"><span class="ti" data-tid="${esc(x.id)}">${x.img ? `<img src="${esc(x.img)}" alt="">` : ''}</span><span class="tb"><b title="${esc(x.name)}">${esc(x.name)}</b><small>worn by ${pl(x.n, 'player')}</small></span><span class="tc">#${i + 1}</span></a>`).join('');
 }
 function drawTrending(){
   const el = $('#trend'); if(!el) return;

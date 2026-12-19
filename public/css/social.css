@@ -199,3 +199,38 @@ html.calm .pp,html.calm .btnf.on .fi{animation:none}
 .results .fmore{display:block;padding:0;min-height:40px}
 html.calm .av[data-wait]{animation:none}
 @media(max-width:760px){.rtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-10px}.rtab{height:32px;padding:0 11px;font-size:13px;flex:none}.rlist{grid-template-columns:minmax(0,1fr)}.rrow .btnf .ft{display:none}.rrow .btnf{width:34px;height:34px;padding:0;justify-content:center}.rrow.um .btnf .ft{display:inline}.rrow.um .btnf{width:auto;padding:0 12px 0 9px}}
+
+/* ================= follow animations ================= */
+.lr.still{animation:none}
+.lr.lnew{animation:lrIn .5s var(--out) backwards}
+.lr.lwait .av{opacity:0}
+.lr.lland{animation:lrLand .9s var(--out)}
+.lr.lland .av{animation:lrAv .55s cubic-bezier(.3,1.7,.5,1)}
+@keyframes lrIn{from{opacity:0;transform:translateX(-16px)}}
+@keyframes lrLand{0%{background:color-mix(in srgb,var(--primary) 26%,transparent)}100%{background:transparent}}
+@keyframes lrAv{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+.ffly{position:fixed;z-index:9000;border-radius:50%;overflow:hidden;pointer-events:none;box-shadow:0 12px 30px -8px rgba(0,0,0,.6),0 0 0 3px var(--primary);display:grid;place-items:center;font-weight:800;color:#fff;background:var(--primary)}
+.ffly img{width:100%;height:100%;object-fit:cover}
+.btnf.morph{animation:bfMorph .5s cubic-bezier(.3,1.6,.5,1)}
+.btnf.morph .ft{animation:bfText .35s var(--out)}
+@keyframes bfMorph{0%{transform:scale(1)}35%{transform:scale(.9)}70%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes bfText{from{opacity:0;transform:translateY(6px)}}
+html.calm .btnf.morph,html.calm .btnf.morph .ft,html.calm .lr.lnew,html.calm .lr.lland,html.calm .lr.lland .av{animation:none}
+html.calm .lr.lwait .av{opacity:1}
+
+/* ================= search animations ================= */
+.rrow.rin{animation:rIn .45s var(--out) backwards;animation-delay:var(--d)}
+@keyframes rIn{from{opacity:0;transform:translateY(10px) scale(.98)}}
+.rrow.rin .av:not([data-wait]) img{animation:rAv .5s var(--out) backwards;animation-delay:calc(var(--d) + 80ms)}
+@keyframes rAv{from{opacity:0;transform:scale(.7)}}
+.rtab{position:relative}
+.rtab.on{animation:rTab .4s cubic-bezier(.3,1.6,.5,1)}
+@keyframes rTab{0%{transform:scale(.92)}100%{transform:scale(1)}}
+.rhead h1{animation:upIn .5s var(--out) backwards}
+.rcount{animation:upIn .5s var(--out) .08s backwards}
+.sdrop.fresh .ci,.sdrop.fresh .sall{animation:ciIn .35s var(--out) backwards}
+.sdrop.fresh .ci:nth-child(2){animation-delay:30ms}.sdrop.fresh .ci:nth-child(3){animation-delay:60ms}.sdrop.fresh .ci:nth-child(4){animation-delay:90ms}
+.sdrop.fresh .ci:nth-child(5){animation-delay:120ms}.sdrop.fresh .ci:nth-child(6){animation-delay:150ms}.sdrop.fresh .ci:nth-child(n+7){animation-delay:180ms}
+@keyframes ciIn{from{opacity:0;transform:translateY(-6px)}}
+.cfly{position:fixed;z-index:9000;object-fit:contain;pointer-events:none;transform-origin:0 0;filter:drop-shadow(0 16px 30px rgba(0,0,0,.5))}
+html.calm .rrow.rin,html.calm .rrow.rin .av img,html.calm .rtab.on,html.calm .rhead h1,html.calm .rcount,html.calm .sdrop.fresh .ci{animation:none}

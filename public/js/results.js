@@ -2,7 +2,7 @@
 // Pressing Search (or Enter) with a name opens this page. It is a plain list: the account whose
 // username is exactly that comes first, then everyone with exactly that display name, then the
 // rest. The tabs filter by display name or username. More load as you scroll.
-const RES = {q:'', items:[], cursor:'', more:true, busy:false, tok:0, map:{}, alt:false};
+const RES = {q:'', items:[], cursor:'', more:true, busy:false, tok:0, map:{}, alt:false, shown:new Set()};
 
 function openResults(q){
   q = String(q || '').trim().replace(/^@/, '').slice(0, 50);
@@ -13,7 +13,7 @@ function openResults(q){
   go('/search/' + encodeURIComponent(q)); document.title = `“${q}” · Search · Outfit Loader`;
   scrollTo({top:0, behavior:'auto'});
   if(sq && document.activeElement !== sq){ sq.value = q; $('#sclear').classList.add('on'); }
-  RES.q = q; RES.items = []; RES.cursor = ''; RES.more = true; RES.tok++; RES.map = {}; RES.alt = false;
+  RES.q = q; RES.items = []; RES.cursor = ''; RES.more = true; RES.tok++; RES.map = {}; RES.alt = false; RES.shown = new Set();
   $('#resHead').innerHTML = `<div class="rhrow"><h1>Results for “${esc(q)}”</h1><span class="rcount" id="resSub"></span></div>
     <div class="rtabs" role="tablist" id="resTabs"></div>`;
   $('#resExact').innerHTML = ''; $('#resList').innerHTML = `<div class="rlist">${resSkel(10)}</div>`; $('#resMore').innerHTML = '';
@@ -59,7 +59,9 @@ async function loadResults(){
 }
 function resRow(u, top){
   const q = RES.q, un = u.name.toLowerCase() === q.toLowerCase();
-  return `<div class="rrow${top ? ' um' : ''}">
+  const fresh = !RES.shown.has(u.id); RES.shown.add(u.id);
+  const d = fresh ? RES.nfresh++ : 0;
+  return `<div class="rrow${top ? ' um' : ''}${fresh ? ' rin' : ''}" style="--d:${Math.min(d, 24) * 22}ms">
     <button class="rmain rp" data-open="${esc(u.name)}">${avWait(u)}
       <span class="rtx"><b>${hl(u.displayName || u.name, SMODE === 'user' ? '' : q)}${u.hasVerifiedBadge ? VER : ''}</b><small>@${hl(u.name, SMODE === 'dn' ? '' : q)}${un && !top ? ' · username match' : ''}</small></span></button>
     ${followBtn({id:u.id, name:u.name, displayName:u.displayName})}</div>`;
@@ -71,6 +73,7 @@ function drawTabs(){
 }
 function drawResults(){
   const q = RES.q, list = RES.items.map(u => ({u, g:resGroup(u, q)})).filter(x => x.g < 9).sort((a, b) => a.g - b.g || a.u.ord - b.u.ord);
+  RES.nfresh = 0;
   const top = list.filter(x => x.g === 0), same = list.filter(x => x.g === 1), rest = list.filter(x => x.g > 1);
   drawTabs();
   $('#resSub').textContent = RES.items.length ? `${pl(list.length, 'player')}${RES.more ? ' so far' : ''}` : '';
@@ -87,6 +90,6 @@ if(resIO) resIO.observe($('#resMore'));
 document.addEventListener('click', e => {
   const t = e.target;
   const m = t.closest && t.closest('[data-rmode]');
-  if(m){ e.stopPropagation(); SMODE = m.dataset.rmode; store.set('smode', SMODE); drawResults(); return; }
+  if(m){ e.stopPropagation(); if(SMODE === m.dataset.rmode) return; SMODE = m.dataset.rmode; store.set('smode', SMODE); RES.shown = new Set(); drawResults(); return; }
   if(t.closest && t.closest('[data-rmore]')){ e.stopPropagation(); loadResults(); }
 }, true);

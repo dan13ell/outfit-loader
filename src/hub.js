@@ -96,6 +96,12 @@ export class Hub extends DurableObject {
       this.sql.exec('CREATE INDEX IF NOT EXISTS counts_n ON counts(n)');
       this.sql.exec('CREATE TABLE IF NOT EXISTS likes (id TEXT, client TEXT, t INTEGER, PRIMARY KEY (id, client))');
       this.sql.exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
+      // one like per post per internet connection: a visitor who comes back in another browser, a private
+      // window or with cleared data gets a new visitor id, but the like still counts once. Addresses are
+      // stored only as salted hashes. cnt says whether a like was counted.
+      try { this.sql.exec('ALTER TABLE likes ADD COLUMN cnt INTEGER DEFAULT 1'); } catch (e) {}
+      try { this.sql.exec('ALTER TABLE likes ADD COLUMN ip TEXT'); } catch (e) {}
+      this.sql.exec('CREATE TABLE IF NOT EXISTS likeip (id TEXT, ip TEXT, t INTEGER, PRIMARY KEY (id, ip))');
       // words to search by: the names of everything a player wears
       try { this.sql.exec('ALTER TABLE posts ADD COLUMN tags TEXT'); } catch (e) {}
       this.sql.exec('CREATE INDEX IF NOT EXISTS posts_rnd ON posts(rnd)');
@@ -138,6 +144,12 @@ export class Hub extends DurableObject {
       }
       if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + 3000);
     });
+  }
+  // a salted hash of a visitor's address, so the address itself is never stored
+  async ipHash(ip) {
+    if (!this.salt) { this.salt = this.kv('salt'); if (!this.salt) { this.salt = crypto.randomUUID(); this.kv('salt', this.salt); } }
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(this.salt + '|' + ip));
+    return [...new Uint8Array(d)].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
   }
   kv(k, v) {
     if (v === undefined) { const r = this.sql.exec('SELECT v FROM kv WHERE k = ?', k).toArray()[0]; return r ? JSON.parse(r.v) : null; }
@@ -389,9 +401,31 @@ export class Hub extends DurableObject {
       if (rt.length >= 60) return json({error: 'slow down'}, 429);
       rt.push(now); this.rate.set(ip, rt);
       if (this.rate.size > 5000) this.rate.clear();
+      const iph = await this.ipHash(ip);
       let changed = 0;
-      if (b.on) changed = this.sql.exec('INSERT OR IGNORE INTO likes (id, client, t) VALUES (?, ?, ?)', id, client, now).rowsWritten;
-      else changed = this.sql.exec('DELETE FROM likes WHERE id = ? AND client = ?', id, client).rowsWritten;
+      if (b.on) {
+        if (this.sql.exec('INSERT OR IGNORE INTO likes (id, client, t, cnt, ip) VALUES (?, ?, ?, 0, ?)', id, client, now, iph).rowsWritten) {
+          // counted only if nobody on this connection has liked it already
+          if (this.sql.exec('INSERT OR IGNORE INTO likeip (id, ip, t) VALUES (?, ?, ?)', id, iph, now).rowsWritten) {
+            this.sql.exec('UPDATE likes SET cnt = 1 WHERE id = ? AND client = ?', id, client);
+            changed = 1;
+          }
+        }
+      } else {
+        const row = this.sql.exec('SELECT cnt, ip FROM likes WHERE id = ? AND client = ?', id, client).toArray()[0];
+        if (row) {
+          this.sql.exec('DELETE FROM likes WHERE id = ? AND client = ?', id, client);
+          if (row.cnt) {
+            changed = 1;
+            if (row.ip) {
+              this.sql.exec('DELETE FROM likeip WHERE id = ? AND ip = ?', id, row.ip);
+              // someone else on the same connection still likes it: their like takes over the count
+              const other = this.sql.exec('SELECT client FROM likes WHERE id = ? AND ip = ? AND cnt = 0 LIMIT 1', id, row.ip).toArray()[0];
+              if (other) { this.sql.exec('UPDATE likes SET cnt = 1 WHERE id = ? AND client = ?', id, other.client); this.sql.exec('INSERT OR IGNORE INTO likeip (id, ip, t) VALUES (?, ?, ?)', id, row.ip, now); changed = 0; }
+            }
+          }
+        }
+      }
       if (changed) {
         // outfits liked on a player's page bring a small card with them, so "Most liked" can show them too
         const meta = b.on && b.meta ? JSON.stringify({name: String(b.meta.name || '').slice(0, 80), img: /^https:\/\/[a-z0-9.]*rbxcdn\.com\//.test(b.meta.img || '') ? String(b.meta.img).slice(0, 300) : '',

@@ -128,8 +128,8 @@ function loadExtras(tok){
     const rows = [...grp.bundles.filter(g => !g.loose).map(g => ({b:g})), ...grp.rest.map(a => ({a}))];
     const shown = rows.slice(0, 7);
     const row = r => r.b
-      ? `<a class="mwr" href="https://www.roblox.com/bundles/${esc(r.b.id)}" target="_blank" rel="noopener"><div class="th" data-curb="${esc(r.b.id)}"><div class="sk"></div></div><span class="nm">${esc(r.b.name)}<span class="ty2">Bundle · ${pl(r.b.parts.length, 'part')}</span></span><span class="pr ${r.b.price.cls}">${r.b.price.txt}</span></a>`
-      : `<a class="mwr" href="https://www.roblox.com/catalog/${r.a.id}" target="_blank" rel="noopener"><div class="th" data-cur="${r.a.id}"><div class="sk"></div></div><span class="nm">${esc(r.a.name)}<span class="ty2">${esc(AT[r.a.assetType.id] || r.a.assetType.name)}</span></span><span class="pr off" data-curp="${r.a.id}">…</span></a>`;
+      ? `<a class="mwr" href="${catLink('b' + esc(r.b.id))}" data-cat="b${esc(r.b.id)}"><div class="th" data-curb="${esc(r.b.id)}"><div class="sk"></div></div><span class="nm">${esc(r.b.name)}<span class="ty2">Bundle · ${pl(r.b.parts.length, 'part')}</span></span><span class="pr ${r.b.price.cls}">${r.b.price.txt}</span></a>`
+      : `<a class="mwr" href="${catLink(r.a.id)}" data-cat="${r.a.id}"><div class="th" data-cur="${r.a.id}"><div class="sk"></div></div><span class="nm">${esc(r.a.name)}<span class="ty2">${esc(AT[r.a.assetType.id] || r.a.assetType.name)}</span></span><span class="pr off" data-curp="${r.a.id}">…</span></a>`;
     $('#cItems').innerHTML = rows.length ? shown.map(row).join('') + (rows.length > shown.length ? `<div class="xempty">and ${pl(rows.length - shown.length, 'more item')} in the details</div>` : '') : '<div class="xempty">Nothing equipped.</div>';
     const sa = shown.filter(r => r.a).map(r => r.a.id), sb = shown.filter(r => r.b).map(r => r.b.id);
     thumbs('asset', sa, '150x150').then(r => { if(!ok()) return; for(const id of sa){ const el = document.querySelector(`[data-cur="${id}"]`); if(el) el.innerHTML = r[id] ? `<img src="${esc(r[id])}" alt="">` : ''; } }).catch(() => {});
@@ -202,7 +202,7 @@ function renderStats(){
   const topKey = st.top.map(t => t.id + ':' + t.c).join(',');
   if($('#stTop').dataset.k !== topKey){
     $('#stTop').dataset.k = topKey;
-    $('#stTop').innerHTML = st.top.length ? st.top.map(t => `<a class="mwr" href="https://www.roblox.com/catalog/${t.id}" target="_blank" rel="noopener"><div class="th" data-top="${t.id}"><div class="sk"></div></div><span class="nm">${esc(t.name)}</span><small>in ${pl(t.c, 'outfit')}</small></a>`).join('') : '<div class="xempty">No item shows up in more than one outfit.</div>';
+    $('#stTop').innerHTML = st.top.length ? st.top.map(t => `<a class="mwr" href="${catLink(t.id)}" data-cat="${t.id}"><div class="th" data-top="${t.id}"><div class="sk"></div></div><span class="nm">${esc(t.name)}</span><small>in ${pl(t.c, 'outfit')}</small></a>`).join('') : '<div class="xempty">No item shows up in more than one outfit.</div>';
     thumbs('asset', st.top.map(t => t.id), '150x150').then(r => { for(const t of st.top){ const el = document.querySelector(`[data-top="${t.id}"]`); if(el && r[t.id]) el.innerHTML = `<img src="${esc(r[t.id])}" alt="">`; } }).catch(() => {});
   }
   $('#stCol').innerHTML = st.colors.map(([c, n]) => `<button style="background:#${esc(c)}" data-copy="#${esc(c)}" data-msg="Copied #${esc(c)}" title="#${esc(c)} · used ${n}×" aria-label="Color #${esc(c)}"></button>`).join('');

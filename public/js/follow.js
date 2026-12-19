@@ -18,9 +18,10 @@ async function toggleFollow(u, btn){
   store.set('follows', follows);
   FOLLOWERS[id] = Math.max(0, (FOLLOWERS[id] || 0) + (on ? 1 : -1));
   paintFollow(id, on);
-  drawFollowRail(); drawPeople(); syncFtabs();
+  drawFollowRail(on ? id : null); drawPeople(); syncFtabs();
   if(S.mode === 'favs'){ const s = $('#pSub'); if(s) s.textContent = savedSub(); }
-  if(on && btn) followBurst(btn);
+  if(btn){ btn.classList.remove('morph'); void btn.offsetWidth; btn.classList.add('morph'); }
+  if(on && btn){ followBurst(btn); flyToRail(btn, id); }
   if(LAPI) try{
     const r = await fetch('/api/follow', {method:'POST', body:JSON.stringify({uid:id, client:CID, on})});
     if(r.ok){ const j = await r.json(); FOLLOWERS[id] = j.n; paintFollow(id, isFollowing(id)); }
@@ -59,11 +60,47 @@ function followBurst(b){
   }
 }
 // the left rail lists the people you follow, above the recent players
-function drawFollowRail(){
+function drawFollowRail(fresh){
   const box = $('#lFollow'); if(!box) return;
   $('#lfTitle').classList.toggle('hide', !follows.length);
-  box.innerHTML = follows.slice(0, 8).map((x, i) => `<button class="lr rp" data-open="${esc(x.name)}" style="animation-delay:${i * 40}ms">${avHtml(x.dn || x.name, x.head)}<span><b>${esc(x.dn || x.name)}${x.ver ? VER : ''}</b><small>@${esc(x.name)}</small></span></button>`).join('')
-    + (follows.length > 8 ? `<button class="lr lmore rp" data-nav="favs"><span><small>See all ${follows.length}</small></span></button>` : '');
+  // on a follow only the new row animates (it pops in once the picture lands); the rest just move down
+  const old = new Map([...box.querySelectorAll('.lr[data-fid]')].map(b => [b.dataset.fid, b.getBoundingClientRect().top]));
+  box.innerHTML = follows.slice(0, 8).map((x, i) => `<button class="lr rp${fresh === undefined ? '' : String(x.id) === fresh ? ' lnew' : ' still'}" data-fid="${esc(String(x.id))}" data-open="${esc(x.name)}" style="animation-delay:${fresh === undefined ? i * 40 : 0}ms">${avHtml(x.dn || x.name, x.head)}<span><b>${esc(x.dn || x.name)}${x.ver ? VER : ''}</b><small>@${esc(x.name)}</small></span></button>`).join('')
+    + (follows.length > 8 ? `<button class="lr lmore rp still" data-nav="favs"><span><small>See all ${follows.length}</small></span></button>` : '');
+  if(fresh !== undefined && !reduced) for(const b of box.querySelectorAll('.lr.still[data-fid]')){
+    const t = old.get(b.dataset.fid); if(t == null) continue;
+    const dy = t - b.getBoundingClientRect().top;
+    if(dy) b.animate([{transform:`translateY(${dy}px)`}, {transform:'none'}], {duration:420, easing:'cubic-bezier(.2,.8,.2,1)'});
+  }
+}
+// following someone: their picture flies into the Following list on the left (on a phone: into Saved below)
+function flyToRail(btn, id){
+  if(reduced) return;
+  let n = btn, av = null;
+  while(n && n !== document.body){ av = n.querySelector('.pav, .av'); if(av && !btn.contains(av)) break; av = null; n = n.parentElement; }
+  const row = $(`#lFollow .lr[data-fid="${CSS.escape(id)}"]`);
+  const vis = el => { if(!el) return null; const r = el.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight ? r : null; };
+  const tr = vis(row && row.querySelector('.av')) || vis($('.bnav [data-nav="favs"]'));
+  const sr = av ? av.getBoundingClientRect() : btn.getBoundingClientRect();
+  if(!tr){ return; }
+  if(row) row.classList.add('lwait');
+  const img = av && av.querySelector('img');
+  const f = document.createElement('div');
+  f.className = 'ffly av';
+  f.innerHTML = img ? `<img src="${esc(img.src)}" alt="">` : esc((av && av.textContent.trim()[0]) || '+');
+  const sz = Math.min(sr.width, sr.height, 96) || 40;
+  Object.assign(f.style, {left:sr.left + (sr.width - sz) / 2 + 'px', top:sr.top + (sr.height - sz) / 2 + 'px', width:sz + 'px', height:sz + 'px'});
+  document.body.append(f);
+  const dx = tr.left + tr.width / 2 - (sr.left + sr.width / 2), dy = tr.top + tr.height / 2 - (sr.top + sr.height / 2), k = tr.width / sz;
+  f.animate([
+    {transform:'translate(0,0) scale(1)', opacity:1},
+    {transform:`translate(${dx * .45}px, ${dy * .45 - 90}px) scale(${(1 + k) / 2 * 1.15}) rotate(-8deg)`, opacity:1, offset:.5},
+    {transform:`translate(${dx}px, ${dy}px) scale(${k})`, opacity:1}
+  ], {duration:720, easing:'cubic-bezier(.45,.05,.3,1)'}).onfinish = () => {
+    f.remove();
+    if(row){ row.classList.remove('lwait'); row.classList.add('lland'); setTimeout(() => row.classList.remove('lland'), 900); }
+    else { const b = $('.bnav [data-nav="favs"]'); if(b) b.animate([{transform:'scale(1)'}, {transform:'scale(1.25)'}, {transform:'scale(1)'}], {duration:420, easing:'cubic-bezier(.3,1.6,.5,1)'}); }
+  };
 }
 // the saved page shows the people you follow above the saved outfits
 function drawPeople(){
@@ -101,6 +138,6 @@ document.addEventListener('click', e => {
   e.stopPropagation(); e.preventDefault();
   const id = b.dataset.follow;
   const r = typeof RES !== 'undefined' && RES.map[id];
-  const u = (S.user && String(S.user.id) === id) ? S.user : follows.find(f => String(f.id) === id) || (r && {id:r.id, name:r.name, displayName:r.displayName, head:r.img, hasVerifiedBadge:r.hasVerifiedBadge});
+  const u = (S.user && String(S.user.id) === id) ? S.user : follows.find(f => String(f.id) === id) || (r && {id:r.id, name:r.name, displayName:r.displayName, head:r.img || HIMG[String(r.id)] || null, hasVerifiedBadge:r.hasVerifiedBadge});
   if(u) toggleFollow(u, b);
 }, true);

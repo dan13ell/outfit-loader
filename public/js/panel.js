@@ -228,7 +228,7 @@ const SECTIONS = [
 SECTIONS.push({k:'other', label:'Other', c:'#a98bff', has:t => !SECTIONS.slice(0, 3).some(x => x.has(t))});
 const secOf = t => (SECTIONS.find(x => x.has(t)) || SECTIONS[3]).k;
 function itemTile(a, k){
-  return `<a class="itile" href="https://www.roblox.com/catalog/${a.id}" target="_blank" rel="noopener" data-asset="${a.id}" style="--d:${Math.min(k, 16) * 28}ms" title="${esc(a.name)}">
+  return `<a class="itile" href="${catLink(a.id)}" data-cat="${a.id}" data-asset="${a.id}" style="--d:${Math.min(k, 16) * 28}ms" title="${esc(a.name)}">
     <div class="th"><div class="sk"></div></div>
     <div class="nm">${esc(a.name)}</div>
     <div class="im"><span class="ty">${esc(AT[a.assetType.id] || a.assetType.name)}</span><span class="pr off">…</span></div></a>`;
@@ -236,14 +236,14 @@ function itemTile(a, k){
 function bundleTile(g, k){
   const anim = g.parts.every(a => ANIMS.includes(a.assetType.id));
   const kind = g.loose ? (anim ? 'Animations' : 'Body parts') : g.type === 'AnimationPack' || anim ? 'Animation pack' : g.type === 'DynamicHead' ? 'Head bundle' : g.type === 'Shoes' ? 'Shoes bundle' : 'Body bundle';
-  const href = g.loose ? '' : `href="https://www.roblox.com/bundles/${g.id}" target="_blank" rel="noopener"`;
+  const href = g.loose ? '' : `href="${catLink('b' + g.id)}" data-cat="b${esc(g.id)}"`;
   return `<div class="btile" data-bundle="${esc(g.id)}" style="--d:${k * 40}ms">
     <a class="bmain" ${href}>
       <div class="th">${g.loose ? `<span class="bic">${ic(anim ? 'motion' : 'user')}</span>` : '<div class="sk"></div>'}</div>
       <div class="rb"><div class="nm">${esc(g.loose ? kind : g.name)}</div><div class="ty"><span class="bchip">${g.loose ? 'Not from one bundle' : kind}</span>${pl(g.parts.length, anim ? 'animation' : 'part')}</div></div>
       <span class="pr ${g.loose ? 'off' : g.price.cls}">${g.loose ? 'see parts' : g.price.txt}</span></a>
     <button class="bexp rp" data-bexp aria-label="Show what’s inside" aria-expanded="false">${ic('chevD')}</button>
-    <div class="bparts"><div>${g.parts.map(a => `<a class="bp" href="https://www.roblox.com/catalog/${a.id}" target="_blank" rel="noopener" data-asset="${a.id}"><div class="th"><div class="sk"></div></div><span>${esc(AT[a.assetType.id] || a.assetType.name)}</span>${g.loose ? '<span class="pr off">…</span>' : ''}</a>`).join('')}</div></div>
+    <div class="bparts"><div>${g.parts.map(a => `<a class="bp" href="${catLink(a.id)}" data-cat="${a.id}" data-asset="${a.id}"><div class="th"><div class="sk"></div></div><span>${esc(AT[a.assetType.id] || a.assetType.name)}</span>${g.loose ? '<span class="pr off">…</span>' : ''}</a>`).join('')}</div></div>
   </div>`;
 }
 document.addEventListener('click', e => {

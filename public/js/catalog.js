@@ -111,18 +111,19 @@ async function loadCat(reset){
 }
 
 /* ---------- one item ---------- */
-async function openCatItem(key){
+async function openCatItem(key, hint){
   key = String(key);
   const bundle = key[0] === 'b', id = key.replace(/^b/, '');
   S.token++; S.mode = 'catalog'; S.user = null;
   closeDrop();
   vt(() => { showView('catalog'); $('#catList').classList.add('hide'); $('#catItem').classList.remove('hide'); });
   go('/catalog/' + key);
-  scrollTo({top:0, behavior: reduced ? 'auto' : 'smooth'});
+  scrollTo({top:0, behavior: reduced || (hint && hint.from) ? 'auto' : 'smooth'});
   const it = CAT.map[key];
-  CAT.item = {key, id, bundle, name: it ? it.name : 'Item', it};
+  CAT.item = {key, id, bundle, name: it ? it.name : (hint && hint.name) || 'Item', it, big: hint && hint.img || undefined};
   CAT.posts = []; CAT.pnext = 0; S.view = CAT.posts; CAT.ptok++;
   drawCatHead();
+  if(hint && hint.from && hint.img) flyToCat(hint.from, hint.img);
   $('#cfeed').innerHTML = feedSkeletonCards(6); $('#cfmore').innerHTML = '';
   thumbs(bundle ? 'bundle' : 'asset', [id], '420x420').then(r => { if(CAT.item.key === key && r[id]){ CAT.item.big = r[id]; drawCatHead(); } }).catch(() => {});
   // opened from a link: the details come from Roblox
@@ -188,7 +189,7 @@ async function loadCatPosts(){
   CAT.posts.push(...list); CAT.pnext = got.next;
   const grid = $('#cfeed');
   grid.insertAdjacentHTML('beforeend', list.map((o, i) => postHtml(o, base + i)).join(''));
-  reveal(grid); observeLikes(grid);
+  reveal(grid); observeLikes(grid); syncMine(list.map(o => o.id));
   const n = $('#ciLooks'); if(n) n.textContent = CAT.pnext === null ? fmt(CAT.posts.length) : fmt(CAT.posts.length) + '+';
   if(!CAT.posts.length) noLooks();
   $('#cfmore').innerHTML = CAT.pnext !== null ? '<div class="spin-row"><span class="spin"></span></div>' : '';
@@ -219,3 +220,34 @@ document.addEventListener('click', e => {
 }, true);
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && $('.cmenu')) closeSortMenu(); });
 document.addEventListener('submit', e => { if(e.target.id === 'catSearch'){ e.preventDefault(); CAT.kw = $('#catKw').value.trim().slice(0, 50); $('#catKw').blur(); loadCat(true); } });
+
+// an item anywhere on the site (outfit details, Wearing now, Explore) opens its Catalog page here;
+// Ctrl/Cmd/middle click still opens it in a new tab
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[data-cat]');
+  if(!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault(); e.stopPropagation();
+  const im = a.querySelector('img');
+  const nm = a.getAttribute('title') || (a.querySelector('.nm') && a.querySelector('.nm').childNodes[0] && a.querySelector('.nm').childNodes[0].textContent) || '';
+  if(S.panel) closePanel();
+  closeViewer();
+  openCatItem(a.dataset.cat, {name: nm.trim(), img: im && im.src, from: im ? im.getBoundingClientRect() : null});
+}, true);
+function flyToCat(from, src){
+  if(reduced || !from.width) return;
+  const f = document.createElement('img'); f.className = 'cfly'; f.src = src; f.alt = '';
+  Object.assign(f.style, {left:from.left + 'px', top:from.top + 'px', width:from.width + 'px', height:from.height + 'px'});
+  document.body.append(f);
+  // the page swaps first, then the picture travels to the big image spot
+  setTimeout(() => {
+    const box = $('#catItem .ciimg'); const t = box && box.getBoundingClientRect();
+    if(!t || !t.width){ f.remove(); return; }
+    const inner = box.querySelector('img'); if(inner) inner.style.opacity = '0';
+    const k = t.width / from.width;
+    f.animate([{transform:'none', borderRadius:'10px'}, {transform:`translate(${t.left - from.left}px, ${t.top - from.top}px) scale(${k})`, borderRadius:`${20 / k}px`}],
+      {duration:560, easing:'cubic-bezier(.2,.8,.2,1)', fill:'forwards'}).onfinish = () => {
+        const im = box.querySelector('img'); if(im){ im.style.opacity = ''; im.animate([{opacity:.4}, {opacity:1}], {duration:200}); }
+        f.animate([{opacity:1}, {opacity:0}], {duration:180}).onfinish = () => f.remove();
+      };
+  }, 60);
+}

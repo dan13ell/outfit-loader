@@ -132,6 +132,8 @@ async function fetchSR(v, src = 'top'){
   const inp = src === 'hero' ? $('#hq') : sq;
   if(inp.value.trim() !== v) return;
   renderSearch(src);
+  const L = $(src === 'hero' ? '#hdrop' : '#sdrop');
+  if(L && !reduced){ L.classList.remove('fresh'); void L.offsetWidth; L.classList.add('fresh'); clearTimeout(L._fr); L._fr = setTimeout(() => L.classList.remove('fresh'), 700); }
 }
 // profile pictures: each one is drawn the moment Roblox has it, not when the whole batch is ready
 function paintHead(scope, u){
