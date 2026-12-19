@@ -7,12 +7,8 @@ $('#hForm').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('#hq').value.trim();
   if(!v){ $('#hq').focus(); return; }
-  // searching by display name, Enter opens the closest match
-  const first = SMODE === 'dn' && $('#hdrop .ci');
   $('#hq').value = ''; $('#hq').blur(); $('#hdrop').classList.remove('on');
-  if(first){ openUser(first.dataset.open); return; }
-  // a style word ("meme", "emo") shows looks in that style; "@meme" still opens the player
-  openUser(v);
+  submitSearch(v);
 });
 $('#themeBtn').addEventListener('click', e => { const r = e.currentTarget.getBoundingClientRect(); toggleTheme(r.left + r.width / 2, r.top + r.height / 2); setTimeout(drawThemeBtn, 30); });
 function drawThemeBtn(){ $('#themeBtn').innerHTML = ic(root.dataset.theme === 'dark' ? 'sun' : 'moon'); }
@@ -76,10 +72,11 @@ sq.addEventListener('keydown', e => {
     items[kbI].scrollIntoView({block:'nearest'});
   } else if(e.key === 'Enter'){
     e.preventDefault();
-    // searching by display name, Enter opens the closest match
-    const it = items[kbI] || (SMODE === 'dn' ? items[0] : null);
-    const v = it ? it.dataset.open : sq.value.trim();
-    if(v){ closeDrop(); openUser(v); }
+    const it = items[kbI];
+    closeDrop(); sq.blur();
+    if(it && it.dataset.results){ openResults(it.dataset.results); return; }
+    if(it && it.dataset.open){ openUser(it.dataset.open); return; }
+    submitSearch(sq.value);
   } else if(e.key === 'Escape'){ e.stopPropagation(); closeDrop(); sq.blur(); }
 });
 $('#sclear').addEventListener('click', e => { e.preventDefault(); sq.value = ''; $('#sclear').classList.remove('on'); renderSearch(); sq.focus(); });
@@ -248,4 +245,12 @@ document.addEventListener('click', e => {
   if(SR.items.length) fillHeads($(src === 'hero' ? '#hdrop' : '#sdrop'), srPick(SR.items, inp.value.trim()));
   inp.placeholder = src === 'hero' ? (SMODE === 'dn' ? 'Search a display name' : SMODE === 'user' ? 'Search a username' : 'Search a username or display name') : inp.placeholder;
   inp.focus();
+}, true);
+
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-results]');
+  if(!b) return;
+  e.stopPropagation(); e.preventDefault();
+  closeDrop(); sq.blur(); $('#hdrop').classList.remove('on'); $('#hq').value = '';
+  openResults(b.dataset.results);
 }, true);

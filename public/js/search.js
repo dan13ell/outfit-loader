@@ -100,6 +100,7 @@ function renderSearch(src = 'top'){
   if(p.name && v.length >= (SMODE === 'dn' ? 2 : 3)){
     if(SR.q !== v){ SR = {q:v, items:[], loading:true}; clearTimeout(srT); srT = setTimeout(() => fetchSR(v, src), 380); }
     const list = srPick(SR.items, v);
+    if(SMODE !== 'user') h += `<button class="ci rp sall" role="option" data-results="${esc(v)}"><div class="av av-ic">${ic('people')}</div><div class="cb"><div class="top2"><span class="nm">See everyone called “${esc(v)}”</span></div><div class="sub">All players with this ${SMODE === 'dn' ? 'display name' : 'name'}</div></div></button>`;
     h += `<div class="stitle"><span>${SMODE === 'dn' ? 'Players with this display name' : SMODE === 'user' ? 'Usernames' : 'Accounts'}</span></div>` + (SR.loading ? '<div class="spin-row"><span class="spin"></span></div>' :
       list.length ? `<div style="animation:fadeIn .3s">${list.map(u => userRow(u, v)).join('')}</div>` :
       `<div class="hint">${SR.err ? 'Search is busy right now. Press Enter to load the exact username instead.' : SMODE === 'dn' ? `Nobody found with the display name “${esc(v)}”. Roblox finds display names best when they’re typed in full.` : `No accounts found for “${esc(v)}”.`}</div>`);
@@ -156,4 +157,13 @@ function updateFavBadge(bump){
   b.textContent = t; b.classList.toggle('one', t.length === 1);
   const ln = $('#lnFav'); if(ln) ln.textContent = favs.length ? fmt(favs.length) : '';
   if(bump && !reduced){ b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+}
+
+// what Search / Enter does with what was typed: an ID, a link or an exact @username opens that player,
+// a name opens the list of every player called that
+function submitSearch(v){
+  v = String(v || '').trim(); if(!v) return;
+  const p = parseInput(v);
+  if(p.id || v.startsWith('@') || SMODE === 'user') return openUser(v);
+  openResults(v);
 }

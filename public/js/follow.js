@@ -100,6 +100,7 @@ document.addEventListener('click', e => {
   if(!b) return;
   e.stopPropagation(); e.preventDefault();
   const id = b.dataset.follow;
-  const u = (S.user && String(S.user.id) === id) ? S.user : follows.find(f => String(f.id) === id);
+  const r = typeof RES !== 'undefined' && RES.map[id];
+  const u = (S.user && String(S.user.id) === id) ? S.user : follows.find(f => String(f.id) === id) || (r && {id:r.id, name:r.name, displayName:r.displayName, head:r.img, hasVerifiedBadge:r.hasVerifiedBadge});
   if(u) toggleFollow(u, b);
 }, true);

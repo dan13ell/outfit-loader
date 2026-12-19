@@ -3,12 +3,14 @@ function showView(v){
   $('#extra').classList.toggle('hide', v !== 'user' || S.mode !== 'user');
   $('#welcome').classList.toggle('hide', v !== 'home');
   $('#catalog').classList.toggle('hide', v !== 'catalog');
+  $('#results').classList.toggle('hide', v !== 'search');
   document.body.classList.toggle('oncat', v === 'catalog');
   if(typeof drawPeople === 'function') drawPeople();
   document.body.classList.toggle('onhome', v === 'home');
-  $('#prof').classList.toggle('hide', v === 'home' || v === 'catalog');
-  $('#feed').classList.toggle('hide', v === 'home' || v === 'catalog');
-  if(v === 'home' || v === 'catalog') $('#bar').classList.add('hide');
+  const page = v === 'home' || v === 'catalog' || v === 'search';
+  $('#prof').classList.toggle('hide', page);
+  $('#feed').classList.toggle('hide', page);
+  if(page) $('#bar').classList.add('hide');
 }
 function chrome(tabs, bar){
   $('#bar').classList.toggle('hide', !bar);
@@ -60,6 +62,7 @@ function handleRoute(){
     let m;
     if(r === '/settings'){ if(S.panel !== 'settings') openSettings(); }
     else if((m = r.match(/^\/catalog(?:\/(b?\d+))?$/))){ if(S.panel) closePanel(); m[1] ? openCatItem(m[1]) : openCatalog(); }
+    else if((m = r.match(/^\/search\/(.+)$/))){ const q = decodeURIComponent(m[1]); if(!(S.mode === 'search' && RES.q === q)) openResults(q); }
     else if(r === '/saved'){ if(S.panel) closePanel(); if(S.mode !== 'favs') openFavs(); }
     else if((m = r.match(/^\/(?:u\/|@)(.+)$/))){
       if(S.panel) closePanel();

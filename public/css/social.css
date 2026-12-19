@@ -152,3 +152,33 @@
 .ppnone{color:var(--sec);padding:14px 16px;border-radius:16px;border:1px dashed var(--div);margin:0}
 .lmore small{color:var(--primary)!important;font-weight:600}
 html.calm .pp,html.calm .btnf.on .fi{animation:none}
+
+/* ================= search results ================= */
+.results{padding:4px 0 40px}
+.rhead{padding:28px 30px 22px;border-radius:26px;margin-bottom:18px;border:1px solid var(--div);animation:upIn .55s var(--out);
+  background:radial-gradient(110% 140% at 0% 0%,color-mix(in srgb,var(--primary) 24%,transparent),transparent 60%),var(--side)}
+.rhead .hbadge .i{width:15px;height:15px}
+.rhead h1{font-size:clamp(24px,3.4vw,38px);font-weight:800;letter-spacing:-.03em;margin:12px 0 6px;line-height:1.1;word-break:break-word}
+.rhead p{color:var(--sec);margin:0 0 14px}
+.rsmodes{max-width:420px;margin:0!important}
+.rhead .rsmodes .smode{display:block;text-align:center;padding:0 6px;flex:1;height:32px;border:0;border-radius:9px;background:none;color:var(--sec);font:600 13px inherit;font-family:inherit;cursor:pointer}
+.rhead .rsmodes .smode.on{background:var(--side);color:var(--text);box-shadow:0 2px 8px -3px rgba(0,0,0,.4)}
+.rsmodes{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--chip)}
+.rtitle{display:flex;align-items:baseline;gap:10px;margin:8px 4px 12px}
+.rtitle h2{font-size:19px;font-weight:800;letter-spacing:-.02em;word-break:break-word}
+.rtitle span{font-size:12.5px;font-weight:700;color:var(--sec);background:var(--chip);padding:2px 9px;border-radius:99px}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:24px}
+.rcard{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:18px;background:var(--side);border:1px solid var(--div);animation:tileIn .45s var(--out) backwards;animation-delay:var(--d);transition:transform .3s var(--out),border-color .2s}
+.rcard:hover{transform:translateY(-3px);border-color:var(--line2)}
+.rmain{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:inherit;font:inherit;cursor:pointer;text-align:center;padding:4px 0;border-radius:12px;min-width:0}
+.rmain .av{width:72px;height:72px;border-radius:22px;font-size:24px;margin-bottom:6px;transition:transform .4s var(--out)}
+.rcard:hover .rmain .av{transform:scale(1.06) rotate(-3deg)}
+.rmain b{font-size:14.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rmain small{font-size:12.5px;color:var(--sec);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rmain mark,.rcard mark{background:color-mix(in srgb,var(--primary) 26%,transparent);color:inherit;border-radius:4px;padding:0 1px}
+.rcard .btnf{justify-content:center;width:100%;height:34px;font-size:13px}
+.rcard.skc{min-height:200px;align-items:center;justify-content:center}
+.rcard.skc .av{width:72px;height:72px;border-radius:22px;background:var(--chip)}
+.sdrop .ci.sall .av-ic{background:color-mix(in srgb,var(--primary) 18%,var(--chip));color:var(--primary)}
+@media(max-width:640px){.rhead{padding:20px 18px}.rgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+html.calm .rcard{animation:none}
