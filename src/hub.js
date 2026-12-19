@@ -340,7 +340,7 @@ export class Hub extends DurableObject {
     }
 
     if (p === '/api/items') {
-      const types = (q.get('t') || '').split(',').map(Number).filter(t => ITEM_TYPES.has(t)).slice(0, 12);
+      const types = (q.get('t') || '').split(',').map(Number).filter(t => ITEM_TYPES.has(t)).slice(0, 24);
       const limit = Math.min(60, Math.max(1, +q.get('limit') || 40)), offset = Math.max(0, +q.get('offset') || 0);
       // free and default items are left out unless asked for
       const paid = q.get('free') === '1' ? '' : ' AND (price IS NULL OR price > 0)';

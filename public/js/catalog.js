@@ -1,6 +1,6 @@
 /* ================= catalog: the items players wear most, and the looks with each ================= */
 const CTABS = [
-  {k:'all', label:'All', t:''}, {k:'hats', label:'Hats', t:'8'}, {k:'hair', label:'Hair', t:'41'},
+  {k:'all', label:'All', t:'2,8,11,12,18,41,42,43,44,45,46,47,64,65,66,67,68,69,72'}, {k:'hats', label:'Hats', t:'8'}, {k:'hair', label:'Hair', t:'41'},
   {k:'face', label:'Face', t:'42,18'}, {k:'heads', label:'Heads', t:'79'}, {k:'neck', label:'Neck', t:'43'},
   {k:'back', label:'Back', t:'46'}, {k:'front', label:'Front', t:'45'}, {k:'shoulder', label:'Shoulder', t:'44'},
   {k:'waist', label:'Waist', t:'47'}, {k:'cloth', label:'Clothing', t:'2,11,12,64,65,66,67,68,69,72'}
