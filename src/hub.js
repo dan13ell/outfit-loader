@@ -178,7 +178,7 @@ export class Hub extends DurableObject {
         'look-' + uid, uid, u.username, u.displayName || u.username, u.hasVerifiedBadge ? 1 : 0, a.playerAvatarType || '',
         (a.assets || []).length, top ? top.name : 'Current look', bodies[uid] || null, heads[uid] || null,
         JSON.stringify(sh.map(s => ({id: String(s.id), name: s.name, img: icons[String(s.id)] || null}))),
-        JSON.stringify({assets: a.assets, bodyColor3s: a.bodyColor3s, bodyColors: a.bodyColors, scales: a.scales, playerAvatarType: a.playerAvatarType}),
+        JSON.stringify({assets: (a.assets || []).map(x => ({id: x.id, name: x.name, assetType: {id: x.assetType.id, name: x.assetType.name}})), bodyColor3s: a.bodyColor3s, bodyColors: a.bodyColors, scales: a.scales, playerAvatarType: a.playerAvatarType}),
         rnd, now, bodies[uid] ? now : 0, tags);
       for (const [k, sc] of stylesOf(tags)) this.sql.exec('INSERT OR REPLACE INTO styles (style, id, sc, rnd) VALUES (?, ?, ?, ?)', k, 'look-' + uid, sc, rnd);
       if (bodies[uid]) { addP++; addI += (a.assets || []).length; }
