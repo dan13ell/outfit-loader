@@ -73,7 +73,9 @@ function paintMeta(o){
   const c = cardOf(o.id); if(!c) return;
   const t = c.querySelector('.tmb'); if(t) t.textContent = metaTxt(o);
   const v = S.val[o.id], l = c.querySelector('.lmeta'); if(l) l.textContent = metaTxt(o) + (v != null ? ` · R$ ${fmt(v)}` : '');
-  if(v != null && !c.querySelector('.vtag')) c.querySelector('.ph').insertAdjacentHTML('beforeend', `<span class="vtag">R$ ${fmt(v)}</span>`);
+  const vt0 = c.querySelector('.vtag');
+  if(v != null && vt0) vt0.textContent = `R$ ${fmt(v)}`;
+  else if(v != null) c.querySelector('.ph').insertAdjacentHTML('beforeend', `<span class="vtag">R$ ${fmt(v)}</span>`);
 }
 function markSel(){ $$('.msg.sel').forEach(m => m.classList.remove('sel')); if(S.panel === 'outfit' && S.curId){ const c = cardOf(S.curId); c && c.classList.add('sel'); } }
 function showError(e, input){
@@ -132,12 +134,7 @@ function loadExtras(tok){
     const sa = shown.filter(r => r.a).map(r => r.a.id), sb = shown.filter(r => r.b).map(r => r.b.id);
     thumbs('asset', sa, '150x150').then(r => { if(!ok()) return; for(const id of sa){ const el = document.querySelector(`[data-cur="${id}"]`); if(el) el.innerHTML = r[id] ? `<img src="${esc(r[id])}" alt="">` : ''; } }).catch(() => {});
     if(sb.length) thumbs('bundle', sb, '150x150').then(r => { if(!ok()) return; for(const id of sb){ const el = document.querySelector(`[data-curb="${id}"]`); if(el && r[id]) el.innerHTML = `<img src="${esc(r[id])}" alt="">`; } }).catch(() => {});
-    let sum = 0, lim = 0;
-    for(const g of grp.bundles) if(!g.loose){ sum += g.price.val; if(g.price.lim) lim++; }
-    await pool(grp.rest.concat(grp.bundles.filter(g => g.loose).flatMap(g => g.parts)), 4, async a => {
-      const pr = priceOf(await getCat(a.id), a.assetType.id); sum += pr.val; if(pr.lim) lim++;
-      const el = document.querySelector(`[data-curp="${a.id}"]`); if(el){ el.textContent = pr.txt; el.className = 'pr ' + pr.cls; }
-    });
+    const {sum, lim} = await priceAssets(assets, true, (a, pr) => { const el = document.querySelector(`[data-curp="${a.id}"]`); if(el){ el.textContent = pr.txt; el.className = 'pr ' + pr.cls; } }, grp);
     if(!ok()) return;
     countUp($('#cVal'), sum, n => `R$ ${fmt(n)}`, 1100);
     $('#cValN').textContent = `estimated value${lim ? ` · ${lim} limited` : ''}`;

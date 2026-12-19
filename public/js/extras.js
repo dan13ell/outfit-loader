@@ -9,9 +9,8 @@ async function priceList(list){
     await pool(todo, 4, async o => {
       if(tok !== S.token) return;
       const d = await getDetail(o.id, true);
-      let sum = 0;
-      await pool(d.assets, 3, async a => { sum += priceOf(await getCat(a.id), a.assetType.id).val; });
-      S.val[o.id] = sum; done++;
+      // the same price as the outfit's details: bundles (body, head, shoes, animations) count once
+      S.val[o.id] = (await priceAssets(d.assets, true)).sum; done++;
       if(tok !== S.token) return;
       paintMeta(o);
       const pi = $('#fPill'); if(pi) pi.textContent = `Pricing outfits… ${Math.round(done / list.length * 100)}%`;

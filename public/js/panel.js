@@ -190,29 +190,28 @@ async function drawOutfit(dir){
   // body parts and animations that came in one bundle become one row with the bundle's price
   const grp = await groupAssets(assets, false);
   if(!live()) return;
-  const sec = $('#oBody [data-sec="body"] .igrid');
-  if(sec && grp.bundles.length){
-    for(const g of grp.bundles) for(const a of g.parts){ const t = sec.querySelector(`[data-asset="${a.id}"]`); if(t) t.remove(); }
-    sec.insertAdjacentHTML('afterbegin', grp.bundles.map((g, k) => bundleTile(g, k)).join(''));
-    const left = sec.querySelectorAll('.itile').length;
-    $('#oBody [data-sc="body"]').textContent = [grp.bundles.length ? pl(grp.bundles.length, 'bundle') : '', left ? pl(left, 'item') : ''].filter(Boolean).join(' · ');
+  if(grp.bundles.length){
+    for(const g of grp.bundles) for(const a of g.parts){ const t = $(`#oBody .itile[data-asset="${a.id}"]`); if(t) t.remove(); }
+    for(const k of new Set(grp.bundles.map(g => secOf(g.parts[0].assetType.id)))){
+      const box = $(`#oBody [data-sec="${k}"] .igrid`); if(!box) continue;
+      const mine = grp.bundles.filter(g => secOf(g.parts[0].assetType.id) === k);
+      box.insertAdjacentHTML('afterbegin', mine.map((g, i) => bundleTile(g, i)).join(''));
+      const left = box.querySelectorAll('.itile').length;
+      $(`#oBody [data-sc="${k}"]`).textContent = [pl(mine.length, 'bundle'), left ? pl(left, 'item') : ''].filter(Boolean).join(' · ');
+    }
     pics.then(r => { if(!live()) return; for(const g of grp.bundles) for(const a of g.parts){ const el = document.querySelector(`#oBody .bparts [data-asset="${a.id}"] .th`); if(el && r[a.id]) el.innerHTML = `<img src="${esc(r[a.id])}" alt="">`; } });
     thumbs('bundle', grp.bundles.filter(g => !g.loose).map(g => g.id), '150x150').then(r => {
       if(!live()) return;
       for(const g of grp.bundles){ const el = document.querySelector(`#oBody [data-bundle="${g.id}"] .th`); if(el && r[g.id]) el.innerHTML = `<img src="${esc(r[g.id])}" alt="">`; }
     }).catch(() => {});
   }
-  const per = {}; let sum = 0, lim = 0;
-  const add = (a, p) => { const k = secOf(a.assetType.id); per[k] = (per[k] || 0) + p.val; sum += p.val; if(p.lim) lim++; };
-  for(const g of grp.bundles) if(!g.loose) add(g.parts[0], g.price);
-  await pool(grp.rest.concat(grp.bundles.filter(g => g.loose).flatMap(g => g.parts)), 4, async a => {
-    const p = priceOf(await getCat(a.id, false), a.assetType.id);
-    add(a, p);
+  const {sum, lim, per} = await priceAssets(assets, false, (a, p) => {
     if(!live()) return;
-    const el = document.querySelector(`#oBody [data-asset="${a.id}"] .pr`);
-    if(el){ el.textContent = p.txt; el.className = 'pr ' + p.cls; }
-    if(p.lim){ const t = document.querySelector(`#oBody .itile[data-asset="${a.id}"]`); if(t) t.classList.add('islim'); }
-  });
+    $$(`#oBody [data-asset="${a.id}"] .pr`).forEach(el => { el.textContent = p.txt; el.className = 'pr ' + p.cls; });
+    if(p.lim){ const t = $(`#oBody .itile[data-asset="${a.id}"]`); if(t) t.classList.add('islim'); }
+  }, grp);
+  // the card in the grid shows the same number as here
+  if(!id.startsWith('cur-') && S.val[id] !== sum){ S.val[id] = sum; if(typeof paintMeta === 'function') paintMeta(o); }
   if(!live() || !$('#oNote')) return;
   countUp($('#oSum'), sum, n => `R$ ${fmt(n)}`, 1100);
   $('#oNote').textContent = assets.length ? `Estimated price of the whole outfit${lim ? ` · ${lim} limited at the lowest resale price` : ''}. Off-sale items aren’t counted.` : 'Empty outfit.';
@@ -256,7 +255,7 @@ document.addEventListener('click', e => {
 }, true);
 // Roblox says which bundles an item comes in, with the bundle's price
 const BUNDLE_OF = {};
-const BTYPES = new Set([17, 27, 28, 29, 30, 31, 79, ...ANIMS]);
+const BTYPES = new Set([17, 27, 28, 29, 30, 31, 79, 70, 71, ...ANIMS]);
 function bundlePrice(b){
   const p = b.product || {}, c = b.collectibleItemDetail || {};
   const lim = c.collectibleItemType && c.collectibleItemType !== 'NonLimited';
@@ -273,11 +272,23 @@ async function bundlesOf(id, low){
   return BUNDLE_OF[id] = ((d && d.data) || []).map(b => ({id:String(b.id), name:b.name, type:b.bundleType,
     items:(b.items || []).filter(i => i.type === 'Asset').map(i => String(i.id)), price:bundlePrice(b)}));
 }
+// the price of a whole outfit, the same way everywhere: a bundle counts once at the bundle's price
+async function priceAssets(assets, low = true, onItem, grp){
+  grp = grp || await groupAssets(assets, low).catch(() => ({bundles:[], rest:assets}));
+  const per = {}; let sum = 0, lim = 0;
+  const add = (a, p) => { const k = secOf(a.assetType.id); per[k] = (per[k] || 0) + p.val; sum += p.val; if(p.lim) lim++; };
+  for(const g of grp.bundles) if(!g.loose) add(g.parts[0], g.price);
+  await pool(grp.rest.concat(grp.bundles.filter(g => g.loose).flatMap(g => g.parts)), 4, async a => {
+    const p = priceOf(await getCat(a.id, low), a.assetType.id);
+    add(a, p); onItem && onItem(a, p);
+  });
+  return {grp, sum, lim, per};
+}
 async function groupAssets(assets, low = true){
   const cand = assets.filter(a => BTYPES.has(a.assetType.id));
   const left = new Set(cand.map(a => String(a.id))), bundles = [];
   // the torso or the head says the most about a body bundle, any one animation about an animation pack
-  const rank = t => { const i = [27, 79, 17, 28, 29, 30, 31].indexOf(t); return i < 0 ? 10 : i; };
+  const rank = t => { const i = [27, 79, 17, 28, 29, 30, 31, 70, 71].indexOf(t); return i < 0 ? 10 : i; };
   for(let tries = 0; left.size && tries < 5; tries++){
     const pick = cand.filter(a => left.has(String(a.id))).sort((x, y) => rank(x.assetType.id) - rank(y.assetType.id))[0];
     let best = null, bn = 0;

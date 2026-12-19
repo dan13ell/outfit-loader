@@ -3,7 +3,10 @@
 //   - posts:  random Roblox players and what they're wearing, ready to show (pictures included)
 //   - counts: how many likes anything has (feed posts and outfits liked on player pages)
 //   - likes:  which anonymous visitor liked what, so a like counts once
-// Every 10 minutes it adds new players to the feed by itself, so visitors never wait for that.
+//   - styles: which posts fit a style (meme, emo…), so style search never reads the whole table
+// Every 2 minutes it adds new players to the feed by itself, so visitors never wait for that.
+// Nothing is ever deleted: the feed only grows. Every query below reads only the rows it shows
+// (through an index), so it stays fast and cheap with millions of posts.
 import { DurableObject } from 'cloudflare:workers';
 
 const GROUPS = [2845568, 15102943, 255729870, 5120700, 4279202, 12034553, 34965376, 35797465, 32688328, 34301489,
@@ -31,8 +34,9 @@ STYLES.memes = STYLES.meme; STYLES.kawaii = STYLES.cute; STYLES.gothic = STYLES.
 // accessories and layered clothing; a default free avatar has fewer than three of these
 const DRESSED = new Set([8, 41, 42, 43, 44, 45, 46, 47, 64, 65, 66, 67, 68, 69, 70, 71, 72]);
 const SHOWN = [8, 42, 43, 44, 45, 46, 47, 41, 67, 68, 64, 65, 66, 69, 72, 70, 11, 12, 2];
-const MAX_POSTS = 8000;
-const REFILL_EVERY = 4 * 60 * 1000;
+const REFILL_EVERY = 2 * 60 * 1000;
+const STYLE_KEYS = ['meme', 'emo', 'goth', 'cute', 'y2k', 'anime', 'preppy', 'sporty', 'fantasy', 'rich', 'streetwear', 'cowboy', 'winter', 'robot', 'animal'];
+const ALIAS = {memes: 'meme', kawaii: 'cute', gothic: 'goth', street: 'streetwear', christmas: 'winter', funny: 'meme', noob: 'meme', scene: 'emo', punk: 'emo', sport: 'sporty', sports: 'sporty', fairy: 'fantasy'};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function roblox(sub, path, init) {
@@ -64,6 +68,12 @@ async function thumbs(kind, ids, size) {
 function tagsOf(a) {
   return ' ' + ((a && a.assets) || []).map(x => String(x.name || '').toLowerCase()).join(' | ') + ' ';
 }
+// how well a post fits each style: the number of the style's words found in its item names
+function stylesOf(tags) {
+  const out = [];
+  for (const k of STYLE_KEYS) { const sc = STYLES[k].filter(w => tags.includes(w)).length; if (sc) out.push([k, sc]); }
+  return out;
+}
 const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), {status, headers: {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra}});
 
 export class Hub extends DurableObject {
@@ -83,9 +93,20 @@ export class Hub extends DurableObject {
       this.sql.exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
       // words to search by: the names of everything a player wears
       try { this.sql.exec('ALTER TABLE posts ADD COLUMN tags TEXT'); } catch (e) {}
-      for (const r of this.sql.exec('SELECT id, avatar FROM posts WHERE tags IS NULL LIMIT 5000').toArray()) {
-        let a = null; try { a = JSON.parse(r.avatar || 'null'); } catch (e) {}
-        this.sql.exec('UPDATE posts SET tags = ? WHERE id = ?', tagsOf(a), r.id);
+      this.sql.exec('CREATE INDEX IF NOT EXISTS posts_rnd ON posts(rnd)');
+      this.sql.exec('CREATE INDEX IF NOT EXISTS posts_pic ON posts(pic)');
+      this.sql.exec('CREATE TABLE IF NOT EXISTS styles (style TEXT, id TEXT, sc INTEGER, rnd INTEGER, PRIMARY KEY (style, id))');
+      this.sql.exec('CREATE INDEX IF NOT EXISTS styles_order ON styles(style, sc DESC, rnd)');
+      // once: fill in what older posts didn't have yet, and start the counters
+      if (!this.kv('v2')) {
+        for (const r of this.sql.exec('SELECT id, avatar, tags, rnd FROM posts').toArray()) {
+          let tags = r.tags;
+          if (tags == null) { let a = null; try { a = JSON.parse(r.avatar || 'null'); } catch (e) {} tags = tagsOf(a); this.sql.exec('UPDATE posts SET tags = ? WHERE id = ?', tags, r.id); }
+          for (const [k, sc] of stylesOf(tags)) this.sql.exec('INSERT OR REPLACE INTO styles (style, id, sc, rnd) VALUES (?, ?, ?, ?)', k, r.id, sc, r.rnd);
+        }
+        this.sql.exec('UPDATE posts SET pic = 0 WHERE img IS NULL');
+        const c = this.sql.exec('SELECT COUNT(*) AS c, IFNULL(SUM(n), 0) AS s FROM posts WHERE img IS NOT NULL').one();
+        this.kv('npost', c.c); this.kv('nitems', c.s); this.kv('v2', 1);
       }
       if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + 3000);
     });
@@ -94,10 +115,12 @@ export class Hub extends DurableObject {
     if (v === undefined) { const r = this.sql.exec('SELECT v FROM kv WHERE k = ?', k).toArray()[0]; return r ? JSON.parse(r.v) : null; }
     this.sql.exec('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, JSON.stringify(v));
   }
-  count() { return this.sql.exec('SELECT COUNT(*) AS c FROM posts WHERE img IS NOT NULL').one().c; }
+  // kept as running totals, because counting millions of rows on every visit would be slow
+  count() { return this.kv('npost') || 0; }
+  bump(posts, items) { this.kv('npost', this.count() + posts); this.kv('nitems', (this.kv('nitems') || 0) + items); }
 
   async alarm() {
-    try { await this.refill(80); } finally { await this.ctx.storage.setAlarm(Date.now() + REFILL_EVERY); }
+    try { await this.refill(100); } finally { await this.ctx.storage.setAlarm(Date.now() + REFILL_EVERY); }
   }
 
   refill(want) {
@@ -117,12 +140,18 @@ export class Hub extends DurableObject {
       users.push(...(d.data || []).map(x => x.user).filter(u => u && u.userId));
     }));
     this.kv('cursors', cur);
-    const have = new Set(this.sql.exec('SELECT uid FROM posts').toArray().map(r => r.uid));
+    // only the players just found are looked up, not the whole table
+    const have = new Set();
+    const ids = [...new Set(users.map(u => 'look-' + u.userId))];
+    for (let i = 0; i < ids.length; i += 90) {
+      const ch = ids.slice(i, i + 90);
+      for (const r of this.sql.exec(`SELECT uid FROM posts WHERE id IN (${ch.map(() => '?').join(',')})`, ...ch).toArray()) have.add(r.uid);
+    }
     users = users.filter(u => !have.has(String(u.userId))).sort(() => Math.random() - .5).slice(0, want * 2);
 
     // 2. what each of them wears right now; default free avatars are left out
     const fresh = [];
-    await pool(users, 6, async u => {
+    await pool(users, 8, async u => {
       if (fresh.length >= want) return;
       const a = await roblox('avatar', `/v2/avatar/users/${u.userId}/avatar`);
       if (!a || (a.assets || []).filter(x => DRESSED.has(x.assetType.id)).length < 3) return;
@@ -140,8 +169,9 @@ export class Hub extends DurableObject {
     const icons = await thumbs('asset', iconIds, '150x150');
 
     const now = Date.now();
+    let addP = 0, addI = 0;
     for (const {u, a} of fresh) {
-      const uid = String(u.userId), sh = shownOf(a);
+      const uid = String(u.userId), sh = shownOf(a), tags = tagsOf(a), rnd = Math.floor(Math.random() * 1e6);
       const top = (a.assets || []).find(x => [8, 42, 43, 44, 45, 46, 47].includes(x.assetType.id)) || sh[0];
       this.sql.exec(`INSERT OR REPLACE INTO posts (id, uid, user, dn, ver, type, n, top, img, head, icons, avatar, rnd, created, pic, tags)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -149,21 +179,22 @@ export class Hub extends DurableObject {
         (a.assets || []).length, top ? top.name : 'Current look', bodies[uid] || null, heads[uid] || null,
         JSON.stringify(sh.map(s => ({id: String(s.id), name: s.name, img: icons[String(s.id)] || null}))),
         JSON.stringify({assets: a.assets, bodyColor3s: a.bodyColor3s, bodyColors: a.bodyColors, scales: a.scales, playerAvatarType: a.playerAvatarType}),
-        Math.floor(Math.random() * 1e6), now, now, tagsOf(a));
+        rnd, now, bodies[uid] ? now : 0, tags);
+      for (const [k, sc] of stylesOf(tags)) this.sql.exec('INSERT OR REPLACE INTO styles (style, id, sc, rnd) VALUES (?, ?, ?, ?)', k, 'look-' + uid, sc, rnd);
+      if (bodies[uid]) { addP++; addI += (a.assets || []).length; }
     }
+    this.bump(addP, addI);
 
-    // 4. posts whose picture wasn't ready get another try; pictures older than 20 days are renewed
-    const old = this.sql.exec('SELECT uid FROM posts WHERE img IS NULL OR pic < ? LIMIT 200', now - 20 * 864e5).toArray().map(r => r.uid);
+    // 4. Roblox picture links expire after about 30 days: the oldest ones (and missing ones) are renewed
+    const old = this.sql.exec('SELECT uid, img FROM posts WHERE pic < ? ORDER BY pic LIMIT 500', now - 20 * 864e5).toArray();
     if (old.length) {
-      const b = await thumbs('body', old, '420x420');
-      for (const uid of old) if (b[uid]) this.sql.exec('UPDATE posts SET img = ?, pic = ? WHERE uid = ?', b[uid], now, uid);
-    }
-
-    // 5. keep the feed from growing forever: the oldest posts nobody liked go first
-    const total = this.sql.exec('SELECT COUNT(*) AS c FROM posts').one().c;
-    if (total > MAX_POSTS) {
-      this.sql.exec(`DELETE FROM posts WHERE id IN (SELECT p.id FROM posts p LEFT JOIN counts c ON c.id = p.id
-        WHERE IFNULL(c.n, 0) = 0 ORDER BY p.created ASC LIMIT ?)`, total - MAX_POSTS);
+      const b = await thumbs('body', old.map(r => r.uid), '420x420');
+      let got = 0, items = 0;
+      for (const r of old) {
+        if (b[r.uid]) { this.sql.exec('UPDATE posts SET img = ?, pic = ? WHERE uid = ?', b[r.uid], now, r.uid); if (!r.img) got++; }
+        else this.sql.exec('UPDATE posts SET pic = ? WHERE uid = ?', now - 19 * 864e5, r.uid);
+      }
+      if (got) this.bump(got, 0);
     }
     this.trending();
     return fresh.length;
@@ -205,20 +236,35 @@ export class Hub extends DurableObject {
         return json({posts: out, next: rows.length === limit ? offset + limit : null});
       }
       const seed = Math.abs(+q.get('seed') || 1) % 1000003;
+      const cols = `p.id, p.uid, p.user, p.dn, p.ver, p.type, p.n, p.top, p.img, p.head, p.icons, p.avatar, p.created, IFNULL(c.n, 0) AS likes`;
+      const out = rows => rows.map(r => this.post(r));
       // looking for a style: posts that wear the most matching items come first
-      const word = (q.get('q') || '').toLowerCase().trim().slice(0, 40);
-      if (word) {
-        const terms = [...new Set([word, ...(STYLES[word] || [])])].slice(0, 26);
-        const score = terms.map(() => '(p.tags LIKE ?)').join(' + ');
-        const args = terms.map(t => '%' + t.replace(/[%_]/g, '') + '%');
-        const rows = this.sql.exec(`SELECT p.*, IFNULL(c.n, 0) AS likes, (${score}) AS sc FROM posts p LEFT JOIN counts c ON c.id = p.id
-          WHERE p.img IS NOT NULL AND (${score}) > 0 ORDER BY sc DESC, ((p.rnd * 7919 + ${seed}) % 1000003) LIMIT ? OFFSET ?`, ...args, ...args, limit, offset).toArray();
-        return json({posts: rows.map(r => this.post(r)), next: rows.length === limit ? offset + limit : null, styles: Object.keys(STYLES)});
+      let word = (q.get('q') || '').toLowerCase().trim().slice(0, 40);
+      word = ALIAS[word] || word;
+      if (word && STYLE_KEYS.includes(word)) {
+        const rows = this.sql.exec(`SELECT ${cols} FROM styles s JOIN posts p ON p.id = s.id LEFT JOIN counts c ON c.id = p.id
+          WHERE s.style = ? AND p.img IS NOT NULL ORDER BY s.sc DESC, s.rnd LIMIT ? OFFSET ?`, word, limit, offset).toArray();
+        return json({posts: out(rows), next: rows.length === limit ? offset + limit : null});
       }
-      const order = sort === 'new' ? 'p.created DESC' : `((p.rnd * 7919 + ${seed}) % 1000003)`;
-      const rows = this.sql.exec(`SELECT p.*, IFNULL(c.n, 0) AS likes FROM posts p LEFT JOIN counts c ON c.id = p.id
-        WHERE p.img IS NOT NULL ORDER BY ${order} LIMIT ? OFFSET ?`, limit, offset).toArray();
-      return json({posts: rows.map(r => this.post(r)), next: rows.length === limit ? offset + limit : null});
+      if (word) {
+        // any other word: item names that contain it, newest first (stops reading once the page is full)
+        const rows = this.sql.exec(`SELECT ${cols} FROM posts p LEFT JOIN counts c ON c.id = p.id
+          WHERE p.img IS NOT NULL AND p.tags LIKE ? ORDER BY p.created DESC LIMIT ? OFFSET ?`, '%' + word.replace(/[%_]/g, '') + '%', limit, offset).toArray();
+        return json({posts: out(rows), next: rows.length === limit ? offset + limit : null});
+      }
+      if (sort === 'new') {
+        const rows = this.sql.exec(`SELECT ${cols} FROM posts p LEFT JOIN counts c ON c.id = p.id
+          WHERE p.img IS NOT NULL ORDER BY p.created DESC LIMIT ? OFFSET ?`, limit, offset).toArray();
+        return json({posts: out(rows), next: rows.length === limit ? offset + limit : null});
+      }
+      // For you: each page starts at a random place in the shuffled order, so it reads only the rows it shows
+      const start = Math.floor(((seed * 7919 + (offset / limit + 1) * 104729) % 1000003) / 1000003 * 1e6);
+      let rows = this.sql.exec(`SELECT ${cols} FROM posts p LEFT JOIN counts c ON c.id = p.id
+        WHERE p.rnd >= ? AND p.img IS NOT NULL ORDER BY p.rnd LIMIT ?`, start, limit).toArray();
+      if (rows.length < limit) rows = rows.concat(this.sql.exec(`SELECT ${cols} FROM posts p LEFT JOIN counts c ON c.id = p.id
+        WHERE p.rnd < ? AND p.img IS NOT NULL ORDER BY p.rnd LIMIT ?`, start, limit - rows.length).toArray());
+      const total = this.count();
+      return json({posts: out(rows), next: offset + limit < Math.max(total * 3, limit * 3) ? offset + limit : null});
     }
 
     if (p === '/api/likes') {
@@ -266,8 +312,8 @@ export class Hub extends DurableObject {
     if (p === '/api/stats') {
       const posts = this.count();
       const likes = this.sql.exec('SELECT IFNULL(SUM(n), 0) AS s FROM counts').one().s;
-      const items = this.sql.exec('SELECT IFNULL(SUM(n), 0) AS s FROM posts WHERE img IS NOT NULL').one().s;
-      const heads = this.sql.exec('SELECT user, head FROM posts WHERE head IS NOT NULL ORDER BY RANDOM() LIMIT 40').toArray();
+      const items = this.kv('nitems') || 0;
+      const heads = this.sql.exec('SELECT user, head FROM posts WHERE rnd >= ? AND head IS NOT NULL ORDER BY rnd LIMIT 40', Math.floor(Math.random() * 9e5)).toArray();
       return json({posts, likes, items, heads});
     }
 

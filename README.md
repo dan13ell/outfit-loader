@@ -45,7 +45,7 @@ public/              web, jak ho Cloudflare posílá prohlížeči
     main.js          spuštění a adresy
 src/worker.js        Cloudflare Worker: na /r/<služba>/<cesta> čte veřejná data Robloxu a chvíli je pamatuje,
                      /api/... předává Hubu
-src/hub.js           Durable Object s vlastní SQLite databází: feed Explore (každé 4 minuty sám přidá
+src/hub.js           Durable Object s vlastní SQLite databází: feed Explore (každé 2 minuty sám přidá
                      nové hráče), hledání stylů (meme, emo…), lajky (jeden na návštěvníka) a „Most liked“
 wrangler.jsonc       nastavení pro Cloudflare
 ```

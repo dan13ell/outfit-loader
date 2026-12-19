@@ -172,6 +172,9 @@ async function loadApi(){
   FEED.next = got.next;
   for(const o of posts) if(!FEED.pool.some(x => x.id === o.id)) FEED.pool.push(o);
   if(posts.length) addPosts(posts);
+  // a page made only of looks already shown: ask for the next one straight away
+  else if(got.next != null && FEED.items.length && (FEED.dup = (FEED.dup || 0) + 1) < 4){ setTimeout(loadApi, 0); return; }
+  if(posts.length) FEED.dup = 0;
   if(!FEED.items.length){
     const st = FEED.q && STY.find(x => x.k === FEED.q);
     grid.innerHTML = st ? `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>No ${esc(st.label.toLowerCase())} looks yet</h3><p>New players are added every few minutes, so check back soon. <button class="lnk" data-style="">Show everything</button></p></div>` : FEED.tab === 'top'
@@ -401,3 +404,13 @@ addEventListener('resize', () => { if(S.mode === 'empty') paintFtabs(); });
 // the tab marker follows its tab whenever the bar changes size (fonts loading, phone rotating)
 if('ResizeObserver' in window) new ResizeObserver(() => { if(S.mode === 'empty') paintFtabs(); }).observe($('#ftabs'));
 if(document.fonts) document.fonts.ready.then(() => { if(S.mode === 'empty') paintFtabs(); });
+
+// pictures from Roblox expire after a while; a broken one is asked for again, once
+document.addEventListener('error', e => {
+  const im = e.target;
+  if(!(im instanceof HTMLImageElement) || im.dataset.again || !im.closest('#pfeed .post .ph')) return;
+  im.dataset.again = 1;
+  const id = im.closest('.post').dataset.id || '', m = id.match(/^look-(\d+)$/);
+  const p = m ? thumbs('body', [m[1]], '420x420').then(r => r[m[1]]) : /^\d+$/.test(id) ? thumbs('outfit', [id], '420x420').then(r => r[id]) : Promise.resolve(null);
+  p.then(src => { if(src && src !== im.src) im.src = src; }).catch(() => {});
+}, true);
