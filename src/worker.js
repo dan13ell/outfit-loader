@@ -1,8 +1,11 @@
 // Outfit Loader on Cloudflare Workers
 // The website itself (public/) is served by Cloudflare as static files, and every
 // address that isn't a file (/explore, /saved, /settings, /u/name …) gets index.html.
-// This Worker only answers /r/<service>/<path>: it reads public Roblox data for the
-// page and keeps the answers for a short while, so repeat visits don't ask Roblox again.
+// This Worker answers two kinds of addresses:
+//   /r/<service>/<path>  public Roblox data for the page, kept for a short while
+//   /api/...             the Explore feed and likes, kept by the Hub (src/hub.js)
+import { Hub } from './hub.js';
+export { Hub };
 
 const SERVICES = new Set(['users', 'friends', 'avatar', 'thumbnails', 'catalog', 'economy', 'groups', 'games']);
 // how long an answer is kept, in seconds
@@ -61,6 +64,11 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: cors});
+    if (url.pathname.startsWith('/api/')) {
+      const hub = env.HUB.get(env.HUB.idFromName('main'));
+      try { return await hub.fetch(request); }
+      catch (e) { return reply(JSON.stringify({error: 'The feed is not available right now'}), 503); }
+    }
     if (url.pathname.startsWith('/r/')) {
       try { return await roblox(request, url, ctx); }
       catch (e) { return reply(JSON.stringify({errors: [{message: 'Roblox did not answer'}]}), 502); }

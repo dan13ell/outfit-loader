@@ -7,9 +7,20 @@ const ACCT = new Set([8, 41, 42, 43, 44, 45, 46, 47, 64, 65, 66, 67, 68, 69, 70,
 const ACCESSORY = new Set([8, 42, 43, 44, 45, 46, 47]);
 const BATCH = 20;
 function shuffleArr(a){ for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-const FEED = {items:[], pool:[], tab:store.get('ftab', 'foryou') === 'top' ? 'top' : 'foryou', tok:0, busy:false,
+// On the website the feed comes ready-made from the site's own Worker (/api/feed): no waiting for
+// players to be found. Opened as a file from disk, the page finds players itself as before.
+const FAPI = HOSTED_ && !!SELFP;
+const FEED = {items:[], pool:[], tab:['foryou', 'top', 'new'].includes(store.get('ftab', 'foryou')) ? store.get('ftab', 'foryou') : 'foryou', tok:0, busy:false,
+  seed:Math.floor(Math.random() * 1e6), offset:0, next:0,
   src:{groups:shuffleArr(DGROUPS.slice()), gi:0, cur:{}, users:[], seen:new Set()}};
-const FNOTE = {foryou:'Random players on Roblox and what they’re wearing right now. Default free avatars are left out.', top:'The looks people liked most, from everything you’ve loaded so far.'};
+const FNOTE = {foryou:'Random players on Roblox and what they’re wearing right now. Default free avatars are left out.',
+  top:FAPI ? 'The looks and outfits people liked most on Outfit Loader.' : 'The looks people liked most, from everything you’ve loaded so far.',
+  new:'Players who just joined Explore.'};
+function since(t){
+  if(!t) return '';
+  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+  return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago';
+}
 function paintFtabs(){
   $$('#ftabs [data-ftab]').forEach(b => { b.classList.toggle('on', b.dataset.ftab === FEED.tab); b.setAttribute('aria-selected', b.dataset.ftab === FEED.tab); });
   const on = $('#ftabs .on'), ind = $('#sind');
@@ -18,12 +29,15 @@ function paintFtabs(){
 }
 function postHtml(o, i){
   const img = o.img ? `<img src="${esc(o.img)}" alt="" class="ld">` : '<div class="sk"></div>';
-  const meta = [pl(o.n || 0, 'item'), o.type].filter(Boolean).join(' · ');
-  return `<article class="msg post rv" data-id="${esc(o.id)}" tabindex="0" aria-label="${esc(o.name)}" style="transition-delay:${(i % 4) * 40}ms">
-    <div class="phd"><button class="pu" data-open="${esc(o.user)}" title="See all outfits of @${esc(o.user)}">${avHtml(o.dn || o.user, o.head, `data-puid="${esc(o.uid)}"`)}<span style="min-width:0"><b>${esc(o.dn || o.user)}${o.ver ? VER : ''}</b><small>@${esc(o.user)}</small></span></button><button class="ib sm rp" data-pmenu="${esc(o.id)}" aria-label="More">${ic('more')}</button></div>
+  const more = (o.n || 0) - 1;
+  const wear = o.top ? `<b>${esc(o.dn || o.user)}</b> is wearing <b>${esc(o.top)}</b>${more > 0 ? ` and ${pl(more, 'more item')}` : ''}` : `<b>${esc(o.name || 'Outfit')}</b> by ${esc(o.dn || o.user)}`;
+  const icons = (o.icons || []).filter(x => x.img).slice(0, 4);
+  const meta = [o.type, o.created ? since(o.created) : ''].filter(Boolean).join(' · ');
+  return `<article class="msg post rv" data-id="${esc(o.id)}" tabindex="0" aria-label="${esc(o.name || o.top || 'Outfit')}" style="transition-delay:${(i % 3) * 60}ms">
+    <div class="phd"><button class="pu" data-open="${esc(o.user)}" title="See all outfits of @${esc(o.user)}">${avHtml(o.dn || o.user, o.head, `data-puid="${esc(o.uid || '')}"`)}<span style="min-width:0"><b>${esc(o.dn || o.user)}${o.ver ? VER : ''}</b><small>@${esc(o.user)}</small></span></button><button class="ib sm rp" data-pmenu="${esc(o.id)}" aria-label="More">${ic('more')}</button></div>
     <div class="ph">${img}</div>
     <div class="pact"><button class="lk" data-like="${esc(o.id)}" aria-label="Like">${ic('heart')}<span class="lkn"></span></button><button class="ib sm rp" data-share="${esc(o.user)}" aria-label="Copy link" title="Copy link">${ic('share')}</button><span class="sp"></span><button class="react ${isFav(o.id) ? 'on' : ''}" data-fav="${esc(o.id)}" aria-label="Save outfit">${ic('bookmark')}</button></div>
-    <div class="pcap"><b title="${esc(o.top)}">${esc(o.top)}</b><small>${meta}</small></div></article>`;
+    <div class="pcap"><p>${wear}</p>${icons.length ? `<div class="picons">${icons.map(x => `<a class="pic" href="https://www.roblox.com/catalog/${esc(x.id)}" target="_blank" rel="noopener" title="${esc(x.name)}"><img src="${esc(x.img)}" alt="${esc(x.name)}" loading="lazy"></a>`).join('')}</div>` : ''}${meta ? `<small>${meta}</small>` : ''}</div></article>`;
 }
 function makePost(u, d){
   const as = d.assets || [];
@@ -86,7 +100,43 @@ async function moreUsers(n){
     shuffleArr(D.users);
   }
 }
+// a page of ready posts from the site's Worker
+async function loadApi(){
+  if(FEED.busy || S.mode !== 'empty' || FEED.next === null) return;
+  FEED.busy = true;
+  const tok = FEED.tok, grid = $('#pfeed');
+  grid.insertAdjacentHTML('beforeend', feedSkeletonCards(FEED.items.length ? 1 : 3));
+  $('#fmore').innerHTML = '';
+  let got = null;
+  try{
+    const r = await fetch(`/api/feed?sort=${FEED.tab}&seed=${FEED.seed}&offset=${FEED.offset}&limit=20`);
+    if(r.ok) got = await r.json();
+  }catch{}
+  FEED.busy = false;
+  if(tok !== FEED.tok || S.mode !== 'empty') return;
+  $$('#pfeed .skc').forEach(x => x.remove());
+  if(!got){ $('#fmore').innerHTML = `<div class="fend">${emo('1f62e')}The feed didn’t load.&nbsp;<button class="lnk" id="feedMore">Try again</button></div>`; return; }
+  const posts = (got.posts || []).filter(p => !FEED.items.some(x => x.id === p.id)).map(p => {
+    const o = {...p, id:String(p.id), name:p.name || `${p.dn || p.user}’s look`};
+    if(p.avatar) S.det[o.id] = p.avatar;
+    delete o.avatar;
+    LIKE.c[o.id] = p.likes || 0;
+    return o;
+  });
+  FEED.offset = got.next ?? FEED.offset;
+  FEED.next = got.next;
+  for(const o of posts) if(!FEED.pool.some(x => x.id === o.id)) FEED.pool.push(o);
+  if(posts.length) addPosts(posts);
+  if(!FEED.items.length){
+    grid.innerHTML = FEED.tab === 'top'
+      ? `<div class="card ecard"><div class="efig">${mascot('love')}</div><h3>No likes yet</h3><p>Double-tap a look you like, or tap its heart. It shows up here for everyone.</p></div>`
+      : `<div class="card ecard"><div class="efig">${mascot('eyes')}</div><h3>Explore is warming up</h3><p>The first players are being added right now. Try again in a minute.</p></div>`;
+  }
+  drawTrending();
+  updateMore(posts.length);
+}
 async function loadBatch(){
+  if(FAPI) return loadApi();
   if(FEED.busy || S.mode !== 'empty' || FEED.tab !== 'foryou') return;
   FEED.busy = true;
   const tok = FEED.tok, grid = $('#pfeed');
@@ -119,6 +169,11 @@ async function loadBatch(){
 }
 function updateMore(found){
   const m = $('#fmore');
+  if(FAPI){
+    m.innerHTML = FEED.next === null ? (FEED.items.length ? `<div class="fend">${emo('1fae0')}You’ve seen everything here for now.</div>` : '') : '<button class="btng rp" id="feedMore">Load more</button>';
+    if(FEED.next !== null) refeed();
+    return;
+  }
   if(FEED.tab === 'top'){ m.innerHTML = ''; return; }
   if(found === 0 && !FEED.items.length){
     m.innerHTML = `<div class="fend">${emo('1f62e')}Roblox is busy right now.&nbsp;<button class="lnk" id="feedMore">Try again</button></div>`;
@@ -129,14 +184,15 @@ function updateMore(found){
 }
 function refeed(){ if(feedIO){ feedIO.unobserve($('#fmore')); feedIO.observe($('#fmore')); } }
 const feedIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => {
-  if(es.some(e => e.isIntersecting) && S.mode === 'empty' && FEED.tab === 'foryou' && !FEED.busy && FEED.items.length) loadBatch();
+  if(es.some(e => e.isIntersecting) && S.mode === 'empty' && (FAPI || FEED.tab === 'foryou') && !FEED.busy && FEED.items.length) loadBatch();
 }, {rootMargin:'900px 0px'}) : null;
-function feedMore(){ if(FEED.tab === 'foryou') loadBatch(); }
+function feedMore(){ if(FAPI || FEED.tab === 'foryou') loadBatch(); }
 function homeFeed(reset){
   if(S.mode !== 'empty') return;
-  if(reset){ FEED.tok++; FEED.busy = false; FEED.items = []; $('#pfeed').innerHTML = ''; }
+  if(reset){ FEED.tok++; FEED.busy = false; FEED.items = []; FEED.offset = 0; FEED.next = 0; $('#pfeed').innerHTML = ''; }
   S.view = FEED.items;
   paintFtabs();
+  if(FAPI){ if(!FEED.items.length) loadApi(); else updateMore(); drawTrending(); return; }
   if(FEED.tab === 'top'){ if(reset || !FEED.items.length) rankTop(); return; }
   if(!FEED.items.length){ if(reset) FEED.pool = []; loadBatch(); } else updateMore();
   drawTrending();
@@ -144,6 +200,7 @@ function homeFeed(reset){
 function setFtab(t){
   if(t === FEED.tab) return;
   FEED.tab = t; store.set('ftab', t);
+  if(FAPI){ vt(() => homeFeed(true)); return; }
   if(t === 'foryou'){
     // back to the feed: show everything loaded so far, newest batch at the end
     FEED.tok++; FEED.items = []; $('#pfeed').innerHTML = '';
@@ -163,9 +220,22 @@ async function rankTop(){
   addPosts(list);
 }
 // what players in the feed wear most, worked out from the posts on the page
-let trendKey = '';
+let trendKey = '', trendApi = null;
+function trendRows(top){
+  const el = $('#trend');
+  el.innerHTML = top.map((x, i) => `<a class="trow" href="https://www.roblox.com/catalog/${esc(x.id)}" target="_blank" rel="noopener" style="animation-delay:${i * 60}ms"><span class="ti" data-tid="${esc(x.id)}">${x.img ? `<img src="${esc(x.img)}" alt="">` : ''}</span><span class="tb"><b title="${esc(x.name)}">${esc(x.name)}</b><small>worn by ${pl(x.n, 'player')}</small></span><span class="tc">#${i + 1}</span></a>`).join('');
+}
 function drawTrending(){
   const el = $('#trend'); if(!el) return;
+  if(FAPI){
+    if(trendApi) return;
+    trendApi = fetch('/api/trending').then(r => r.json()).then(d => {
+      const top = (d.items || []).slice(0, 6);
+      $('#trendN').textContent = 'across Explore';
+      if(top.length) trendRows(top); else { el.innerHTML = '<p class="muted" style="margin:0">Shows up once posts load.</p>'; trendApi = null; }
+    }).catch(() => { trendApi = null; });
+    return;
+  }
   const cnt = new Map();
   for(const o of FEED.pool){
     const d = S.det[o.id]; if(!d) continue;
@@ -180,9 +250,51 @@ function drawTrending(){
   trendKey = key;
   $('#trendN').textContent = FEED.pool.length ? `from ${pl(FEED.pool.length, 'player')}` : '';
   if(!top.length){ el.innerHTML = '<p class="muted" style="margin:0">Shows up once posts load.</p>'; return; }
-  el.innerHTML = top.map((x, i) => `<a class="trow" href="https://www.roblox.com/catalog/${x.id}" target="_blank" rel="noopener" style="animation-delay:${i * 50}ms"><span class="ti" data-tid="${x.id}"></span><span class="tb"><b title="${esc(x.name)}">${esc(x.name)}</b><small>worn by ${pl(x.n, 'player')}</small></span></a>`).join('');
+  trendRows(top);
   thumbs('asset', top.map(x => x.id), '150x150').then(r => { for(const x of top){ const e = el.querySelector(`[data-tid="${x.id}"]`); if(e && r[x.id] && !e.firstChild) e.innerHTML = `<img src="${esc(r[x.id])}" alt="">`; } }).catch(() => {});
 }
+
+/* ---------- the big search at the top ---------- */
+// player heads drift past, the numbers count up, and the search box suggests names as it waits
+async function heroStats(){
+  const fill = heads => {
+    const hs = heads.filter(h => h.head).slice(0, 36);
+    if(hs.length < 8){ $('#hmq').classList.add('none'); return; }
+    const half = Math.ceil(hs.length / 2);
+    const row = l => { const x = l.map(h => `<button class="hhead" data-open="${esc(h.user)}" title="@${esc(h.user)}" tabindex="-1"><img src="${esc(h.head)}" alt="" loading="lazy"></button>`).join(''); return x + x; };
+    const rows = $$('#hmq .hrow');
+    rows[0].innerHTML = row(hs.slice(0, half)); rows[1].innerHTML = row(hs.slice(half));
+    $('#hmq').classList.remove('none');
+  };
+  if(!FAPI){
+    $('#stPosts').parentElement.parentElement.style.display = 'none';
+    setTimeout(function wait(){ const hs = FEED.pool.filter(o => o.head); if(hs.length >= 8) fill(hs); else if(S.mode === 'empty') setTimeout(wait, 1500); }, 1500);
+    return;
+  }
+  try{
+    const d = await (await fetch('/api/stats')).json();
+    countUp($('#stPosts'), d.posts || 0, fmtShort, 1400);
+    countUp($('#stLikes'), d.likes || 0, fmtShort, 1400);
+    countUp($('#stItems'), d.items || 0, fmtShort, 1400);
+    fill(d.heads || []);
+  }catch{ $('#hmq').classList.add('none'); }
+}
+const HINTS = ['builderman', 'Linkmon99', 'Roblox', 'a display name', 'a profile link', 'a user ID'];
+(function typeHints(){
+  const inp = $('#hq'); if(!inp) return;
+  let i = 0, j = 0, back = false;
+  setInterval(() => {
+    if(reduced || document.activeElement === inp || inp.value || S.mode !== 'empty') return;
+    const w = HINTS[i % HINTS.length];
+    if(!back){ j++; if(j > w.length + 12){ back = true; } }
+    else { j -= 2; if(j <= 0){ back = false; j = 0; i++; } }
+    inp.placeholder = 'Search ' + w.slice(0, Math.min(j, w.length)) + (j <= w.length ? '|' : '');
+  }, 85);
+})();
+if('IntersectionObserver' in window){
+  new IntersectionObserver(es => { for(const e of es) document.body.classList.toggle('herovis', e.isIntersecting); }, {rootMargin:'-64px 0px 0px 0px', threshold:.25}).observe($('.hsearch'));
+}
+$('#hDown').addEventListener('click', () => { const t = $('#exploreSec').getBoundingClientRect().top + scrollY - 76; scrollTo({top:t, behavior: reduced ? 'auto' : 'smooth'}); });
 const linkTo = user => HOSTED ? location.origin + userRoute(user) : location.href.split('#')[0] + '#' + userRoute(user);
 function postMenu(btn){
   const o = FEED.items.find(x => x.id === btn.dataset.pmenu); if(!o) return;

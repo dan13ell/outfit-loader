@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="/css/feed.css">
 <link rel="stylesheet" href="/css/social.css">
 <link rel="stylesheet" href="/css/shell.css">
+<link rel="stylesheet" href="/css/home.css">
 </head>
 <body>
 
@@ -57,24 +58,33 @@
       </nav>
 <main class="page" id="page">
   <section class="welcome" id="welcome">
-    <div class="soc">
+    <div class="hero" id="hero">
+      <div class="hmq" id="hmq" aria-hidden="true"><div class="hrow"></div><div class="hrow rev"></div></div>
+      <div class="hbody">
+        <span class="hbadge"><span class="emo" data-emo="2728" aria-hidden="true"></span>Free outfit finder for Roblox</span>
+        <h1 class="htitle"><span>Every outfit</span> <span>of any</span> <span class="hl">Roblox player</span></h1>
+        <p class="hsub">Search a player and see all of their saved outfits, what every item costs, and the code to rebuild it in Roblox Studio.</p>
+        <form class="hsearch" id="hForm" autocomplete="off"><span data-ic="search"></span><input id="hq" placeholder="Search a username" spellcheck="false" autocapitalize="off" aria-label="Roblox username or profile link"><button class="btnp rp" type="submit">Search</button></form>
+        <div class="schips" id="peers"></div>
+        <div class="hstats"><div><b id="stPosts">–</b><span>looks in Explore</span></div><div><b id="stLikes">–</b><span>likes given</span></div><div><b id="stItems">–</b><span>items worn</span></div></div>
+      </div>
+      <button class="hdown rp" id="hDown" type="button"><span>See what players wear</span><span data-ic="chevD"></span></button>
+    </div>
+    <div class="soc" id="exploreSec">
       <div class="cfeed">
-        <div class="card scard rv">
-          <h1>Find any player’s outfits <span class="emo" data-emo="1f440" aria-hidden="true"></span></h1>
-          <p>Type a username or display name, a user ID, or paste a link to a Roblox profile.</p>
-          <form class="sform" id="hForm" autocomplete="off"><label class="hin"><span data-ic="search"></span><input id="hq" placeholder="Username or profile link" spellcheck="false" autocapitalize="off" aria-label="Roblox username"></label><button class="btnp rp" type="submit">Search</button></form>
-          <div class="schips" id="peers"></div>
-        </div>
-        <div class="fbar rv">
-          <div class="seg2" id="ftabs" role="tablist"><span class="sind" id="sind"></span><button data-ftab="foryou" role="tab">For you</button><button data-ftab="top" role="tab">Most liked</button></div>
-          <button class="ib rp" id="feedShuffle" data-ic="dice" aria-label="Shuffle" title="Shuffle"></button>
+        <div class="fhead2">
+          <h2>Explore <span class="emo" data-emo="1f440" aria-hidden="true"></span></h2>
+          <div class="fctl">
+            <div class="seg2" id="ftabs" role="tablist"><span class="sind" id="sind"></span><button data-ftab="foryou" role="tab">For you</button><button data-ftab="top" role="tab">Most liked</button><button data-ftab="new" role="tab">New</button></div>
+            <button class="ib rp" id="feedShuffle" data-ic="dice" aria-label="Shuffle" title="Shuffle"></button>
+          </div>
         </div>
         <div class="fnote" id="fnote"></div>
-        <div class="pgrid" id="pfeed"></div>
+        <div class="pfeed" id="pfeed"></div>
         <div class="fmore" id="fmore"></div>
       </div>
       <aside class="rrail">
-        <div class="card asec rv"><div class="ash"><h3>Trending in Explore <span class="emo" data-emo="1f525" aria-hidden="true"></span></h3><span class="muted" id="trendN"></span></div><div id="trend"></div></div>
+        <div class="card asec rv"><div class="ash"><h3>Trending items <span class="emo" data-emo="1f525" aria-hidden="true"></span></h3><span class="muted" id="trendN"></span></div><div id="trend"></div></div>
         <div class="card asec rv"><h3>How it works <span class="emo" data-emo="1f913" aria-hidden="true"></span></h3>
           <div class="arow"><div class="sn">1</div><div><b>Search a player</b><p>Username, display name, user ID or profile link.</p></div></div>
           <div class="arow"><div class="sn">2</div><div><b>Browse their outfits</b><p>Every saved outfit, plus the ones that come with bundles.</p></div></div>

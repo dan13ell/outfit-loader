@@ -1,4 +1,20 @@
 /* ---------- likes: shared counts kept by a free counting service ---------- */
+// On the website, likes are kept by the site's own Worker (/api/like): one like per visitor, shared by
+// everyone, and "Most liked" comes from there. Opened as a file from disk, the free Abacus counter is used.
+const LAPI = HOSTED_ && !!SELFP;
+const CID = store.get('cid', '') || (() => { const c = (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('cid', c); return c; })();
+const LQ = {ids:new Set(), wait:new Map(), t:0};
+async function flushLikes(){
+  const ids = [...LQ.ids].slice(0, 100);
+  ids.forEach(i => LQ.ids.delete(i));
+  if(LQ.ids.size) LQ.t = setTimeout(flushLikes, 0);
+  let d = null;
+  try{ const r = await fetch(`/api/likes?client=${encodeURIComponent(CID)}&ids=${ids.map(encodeURIComponent).join(',')}`); if(r.ok) d = await r.json(); }catch{}
+  for(const id of ids){
+    if(d){ LIKE.c[id] = d.n[id] || 0; if(d.mine.includes(id)) LIKE.mine.add(id); }
+    const res = LQ.wait.get(id); LQ.wait.delete(id); res && res(d ? LIKE.c[id] : null);
+  }
+}
 const LIKE = {ns:'outfitloader-v1', c:{}, p:new Map(), mine:new Set(store.get('likes', []).map(String)), act:0, q:[]};
 function lslot(){ return new Promise(r => { if(LIKE.act < 6){ LIKE.act++; r(); } else LIKE.q.push(r); }); }
 function lfree(){ LIKE.act--; const n = LIKE.q.shift(); if(n){ LIKE.act++; n(); } }
@@ -16,6 +32,11 @@ function likeGet(id){
   id = String(id);
   if(id in LIKE.c) return Promise.resolve(LIKE.c[id]);
   if(LIKE.p.has(id)) return LIKE.p.get(id);
+  if(LAPI){
+    const pr = new Promise(res => { LQ.wait.set(id, res); LQ.ids.add(id); clearTimeout(LQ.t); LQ.t = setTimeout(flushLikes, 40); });
+    LIKE.p.set(id, pr); pr.finally(() => LIKE.p.delete(id));
+    return pr;
+  }
   // a like adds to "l", taking it back adds to "u"; the count is the difference
   const pr = Promise.all([abacus('get', 'l' + id), abacus('get', 'u' + id)])
     .then(([a, b]) => (LIKE.c[id] = Math.max(0, a - b, LIKE.mine.has(id) ? 1 : 0)))
@@ -23,12 +44,12 @@ function likeGet(id){
   LIKE.p.set(id, pr);
   return pr;
 }
-async function likeMany(ids){ await pool([...new Set(ids.map(String))].filter(id => !(id in LIKE.c)), 6, likeGet); }
+async function likeMany(ids){ const todo = [...new Set(ids.map(String))].filter(id => !(id in LIKE.c)); if(LAPI) await Promise.all(todo.map(likeGet)); else await pool(todo, 6, likeGet); }
 function paintLike(id){
   const n = LIKE.c[id], on = LIKE.mine.has(id);
   $$(`[data-like="${CSS.escape(id)}"]`).forEach(b => {
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
-    const s = b.querySelector('.lkn'); if(s) s.textContent = n > 0 ? fmtShort(n) : '';
+    const s = b.querySelector('.lkn'); if(s){ const t = n > 0 ? fmtShort(n) : ''; if(s.textContent !== t){ s.textContent = t; s.classList.remove('bump'); void s.offsetWidth; s.classList.add('bump'); } }
     const hot = b.querySelector('.emo'); if(n >= 10 && !hot && b.classList.contains('lk')) b.insertAdjacentHTML('beforeend', emo('1f525')); else if(n < 10 && hot) hot.remove();
     if(b.classList.contains('lk2')){ const t = b.querySelector('span'); if(t) t.textContent = n > 0 ? `${fmtShort(n)} ${n === 1 ? 'like' : 'likes'}` : 'Like'; }
   });
@@ -47,6 +68,17 @@ async function toggleLike(id, el){
   if(on && el) burst(el);
   if(id in LIKE.c) LIKE.c[id] = Math.max(0, LIKE.c[id] + (on ? 1 : -1));
   paintLike(id);
+  if(LAPI){
+    // outfits from a player's page bring a small card along, so "Most liked" can show them
+    const o = findOutfit(id);
+    const meta = !id.startsWith('look-') && o ? {name:o.name, img:o.img, user:o.user || (S.user ? S.user.name : ''), dn:S.user ? (S.user.displayName || S.user.name) : '', uid:S.user ? String(S.user.id) : '', n:o.n, type:o.type} : null;
+    try{
+      const r = await fetch('/api/like', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id, client:CID, on, meta})});
+      if(!r.ok) throw new Error(r.status);
+      LIKE.c[id] = (await r.json()).n; paintLike(id);
+    }catch{ toast('Couldn’t count that like right now', 'info'); }
+    return;
+  }
   const before = id in LIKE.c ? null : likeGet(id);
   try{
     await abacus('hit', (on ? 'l' : 'u') + id);

@@ -24,6 +24,7 @@ public/              web, jak ho Cloudflare posílá prohlížeči
     page.css, profile.css, grid.css, panel.css, overlays.css
     motion.css       animace
     palette.css, feed.css, social.css, shell.css   novější vrstvy vzhledu
+    home.css         úvodní stránka: velké hledání a feed
   js/                kód, načítá se v tomto pořadí
     core.js          pomocné funkce, ikony, oznámení
     api.js           čtení dat z Robloxu (tempo, pauzy, záložní proxy, cache)
@@ -36,12 +37,15 @@ public/              web, jak ho Cloudflare posílá prohlížeči
     grid.js          mřížka outfitů a karty o hráči
     extras.js        ceny outfitů, zobrazení, skupiny
     likes.js         lajky
-    explore.js       feed Explore: náhodní hráči a co mají na sobě, po 20
+    explore.js       úvodní hledání a feed Explore (hotové příspěvky z /api/feed, po 20)
     panel.js         uložené outfity, boční panel s detailem
     viewer.js        prohlížeč obrázků, stahování, koláž
     controls.js      tlačítka, nastavení, zkratky
     main.js          spuštění a adresy
-src/worker.js        Cloudflare Worker: na /r/<služba>/<cesta> čte veřejná data Robloxu a chvíli je pamatuje
+src/worker.js        Cloudflare Worker: na /r/<služba>/<cesta> čte veřejná data Robloxu a chvíli je pamatuje,
+                     /api/... předává Hubu
+src/hub.js           Durable Object s vlastní SQLite databází: feed Explore (každých 10 minut sám přidá
+                     nové hráče), lajky (jeden na návštěvníka) a „Most liked“
 wrangler.jsonc       nastavení pro Cloudflare
 ```
 
@@ -68,6 +72,6 @@ Pak otevři http://localhost:8787.
 
 - Data: veřejné API Robloxu. Mimo vlastní Worker přes RoProxy, záloha AllOrigins.
 - Animované emoji: [Noto Emoji Animation](https://googlefonts.github.io/noto-emoji-animation/) od Googlu, licence CC BY 4.0.
-- Lajky: počítá je [Abacus](https://abacus.jasoncameron.dev).
+- Lajky a feed: vlastní Durable Object na Cloudflare (placený Workers plán). Stránka otevřená z disku používá náhradní počítadlo [Abacus](https://abacus.jasoncameron.dev).
 
 Stránka nemá nic společného se společností Roblox Corporation.

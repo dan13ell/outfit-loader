@@ -6,6 +6,7 @@ reveal(document);
 const r0 = curRoute(), home0 = !/^\/(u\/|@)/.test(r0) && r0 !== '/saved';
 document.body.classList.toggle('onhome', home0);
 if(home0) homeFeed(false);
+heroStats();
 if(feedIO) feedIO.observe($('#fmore'));
 handleRoute();
 // side columns: stick to the top when short, to the bottom when taller than the window
