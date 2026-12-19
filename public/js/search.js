@@ -51,44 +51,79 @@ async function resolveUser(v){
 const sq = $('#sq');
 let SR = {q:'', items:[], loading:false}, srT, srTok = 0, kbI = -1;
 const dropOpen = () => $('#sdrop').classList.contains('on');
-function openDrop(){ renderSearch(); $('#sdrop').classList.add('on'); }
+function openDrop(){ renderSearch('top'); $('#sdrop').classList.add('on'); }
 function closeDrop(){ $('#sdrop').classList.remove('on'); kbI = -1; setTimeout(() => { if(document.activeElement !== sq && !sq.value) $('#top').classList.remove('sf'); }, 0); }
 function recentRow(r){
   return `<div class="ci rp" role="option" data-open="${esc(r.name)}" data-recent="${esc(r.name)}">${avHtml(r.dn || r.name, r.head)}
     <div class="cb"><div class="top2"><span class="nm">${esc(r.dn || r.name)}</span>${r.ver ? VER : ''}</div><div class="sub">@${esc(r.name)}${r.saved != null ? ' · ' + pl(r.saved, 'saved outfit') : ''}</div></div>
     <button class="x" data-rm="${esc(r.name)}" aria-label="Remove from recent">${ic('close')}</button></div>`;
 }
-function userRow(u){
-  return `<button class="ci rp" role="option" data-open="${esc(u.name)}">${avHtml(u.displayName || u.name, u.img, `data-uid="${esc(u.id)}"`)}<div class="cb"><div class="top2"><span class="nm">${esc(u.displayName || u.name)}</span>${u.hasVerifiedBadge ? VER : ''}</div><div class="sub">@${esc(u.name)}</div></div></button>`;
+/* search by username, by display name, or both */
+let SMODE = store.get('smode', 'all');
+const SMODES = [['all', 'All'], ['user', 'Username'], ['dn', 'Display name']];
+// the matching part of a name is marked
+function hl(t, v){
+  t = String(t || ''); const i = v ? t.toLowerCase().indexOf(v.toLowerCase()) : -1;
+  return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + v.length)) + '</mark>' + esc(t.slice(i + v.length));
 }
-function renderSearch(){
-  const v = sq.value.trim(), L = $('#sdrop');
+function userRow(u, v){
+  const by = v && SMODE === 'dn' ? 'dn' : v && SMODE === 'user' ? 'user' : '';
+  return `<button class="ci rp" role="option" data-open="${esc(u.name)}">${avHtml(u.displayName || u.name, u.img, `data-uid="${esc(u.id)}"`)}<div class="cb"><div class="top2"><span class="nm">${by === 'user' ? esc(u.displayName || u.name) : hl(u.displayName || u.name, v)}</span>${u.hasVerifiedBadge ? VER : ''}</div><div class="sub">@${by === 'dn' ? esc(u.name) : hl(u.name, v)}</div></div></button>`;
+}
+// the accounts that fit the chosen mode, the closest match first
+function srPick(items, v){
+  const q = v.toLowerCase().replace(/^@/, '');
+  const key = u => SMODE === 'dn' ? (u.displayName || '').toLowerCase() : SMODE === 'user' ? u.name.toLowerCase() : null;
+  const score = u => {
+    const ks = SMODE === 'all' ? [u.name.toLowerCase(), (u.displayName || '').toLowerCase()] : [key(u)];
+    return Math.min(...ks.map(k => k === q ? 0 : k.startsWith(q) ? 1 : k.includes(q) ? 2 : 9));
+  };
+  return items.map(u => ({u, s:score(u)})).filter(x => SMODE === 'all' || x.s < 9).sort((a, b) => a.s - b.s).map(x => x.u).slice(0, 8);
+}
+function smodesHtml(src){
+  return `<div class="smodes" role="tablist" aria-label="Search by">${SMODES.map(([k, l]) => `<button type="button" class="smode ${SMODE === k ? 'on' : ''}" data-smode="${k}" data-src="${src}" role="tab" aria-selected="${SMODE === k}">${l}</button>`).join('')}</div>`;
+}
+function renderSearch(src = 'top'){
+  const inp = src === 'hero' ? $('#hq') : sq, L = $(src === 'hero' ? '#hdrop' : '#sdrop');
+  if(!inp || !L) return;
+  const v = inp.value.trim();
   kbI = -1;
+  const modes = smodesHtml(src);
   if(!v){
-    L.innerHTML = recents.length ? `<div class="stitle"><span>Recent</span><button class="lnk" data-clear-recent>Clear all</button></div>${recents.slice(0, 8).map(recentRow).join('')}` :
-      '<div class="hint">Type a Roblox username, display name, user ID or a profile link, then press Enter.</div>';
+    L.innerHTML = modes + (src === 'top' && recents.length ? `<div class="stitle"><span>Recent</span><button class="lnk" data-clear-recent>Clear all</button></div>${recents.slice(0, 8).map(recentRow).join('')}` :
+      `<div class="hint">${SMODE === 'dn' ? 'Type the name players see above someone’s head, like “Cool Guy 2”.' : SMODE === 'user' ? 'Type the exact username, the one after @.' : 'Type a Roblox username, display name, user ID or a profile link, then press Enter.'}</div>`);
     return;
   }
   const p = parseInput(v);
-  let h = `<button class="ci rp" role="option" data-open="${esc(v)}"><div class="av av-ic">${ic(p.id ? 'hash' : 'at')}</div><div class="cb"><div class="top2"><span class="nm">${p.id ? `User ID ${esc(p.id)}` : `@${esc(p.name)}`}</span></div><div class="sub">Press Enter to load this exact account</div></div></button>`;
-  if(p.name && v.length >= 3){
-    if(SR.q !== v){ SR = {q:v, items:[], loading:true}; clearTimeout(srT); srT = setTimeout(() => fetchSR(v), 380); }
-    h += '<div class="stitle"><span>Accounts</span></div>' + (SR.loading ? '<div class="spin-row"><span class="spin"></span></div>' :
-      SR.items.length ? `<div style="animation:fadeIn .3s">${SR.items.map(userRow).join('')}</div>` :
-      `<div class="hint">${SR.err ? 'Search is busy right now. Press Enter to load the exact username instead.' : `No accounts found for “${esc(v)}”.`}</div>`);
+  let h = modes;
+  if(SMODE !== 'dn' || p.id) h += `<button class="ci rp" role="option" data-open="${esc(v)}"><div class="av av-ic">${ic(p.id ? 'hash' : 'at')}</div><div class="cb"><div class="top2"><span class="nm">${p.id ? `User ID ${esc(p.id)}` : `@${esc(p.name)}`}</span></div><div class="sub">${p.id ? 'Open this account' : 'Open this exact username'}</div></div></button>`;
+  if(p.name && v.length >= (SMODE === 'dn' ? 2 : 3)){
+    if(SR.q !== v){ SR = {q:v, items:[], loading:true}; clearTimeout(srT); srT = setTimeout(() => fetchSR(v, src), 380); }
+    const list = srPick(SR.items, v);
+    h += `<div class="stitle"><span>${SMODE === 'dn' ? 'Players with this display name' : SMODE === 'user' ? 'Usernames' : 'Accounts'}</span></div>` + (SR.loading ? '<div class="spin-row"><span class="spin"></span></div>' :
+      list.length ? `<div style="animation:fadeIn .3s">${list.map(u => userRow(u, v)).join('')}</div>` :
+      `<div class="hint">${SR.err ? 'Search is busy right now. Press Enter to load the exact username instead.' : SMODE === 'dn' ? `Nobody found with the display name “${esc(v)}”. Roblox finds display names best when they’re typed in full.` : `No accounts found for “${esc(v)}”.`}</div>`);
   }
   L.innerHTML = h;
 }
-async function fetchSR(v){
+async function fetchSR(v, src = 'top'){
   const t = ++srTok;
+  let items = [], err = false;
   try{
-    const d = await rb('users', `/v1/users/search?keyword=${encodeURIComponent(v)}&limit=10`);
-    if(t !== srTok) return;
-    SR = {q:v, items:(d.data || []).slice(0, 8), loading:false};
-  }catch{ if(t !== srTok) return; SR = {q:v, items:[], loading:false, err:true}; }
-  if(sq.value.trim() !== v) return;
-  renderSearch();
-  fillHeads($('#sdrop'), SR.items);
+    const d = await rb('users', `/v1/users/search?keyword=${encodeURIComponent(v)}&limit=25`);
+    items = d.data || [];
+    // display names with spaces or symbols: the same words written together is tried too
+    if(SMODE !== 'user' && /[^A-Za-z0-9_]/.test(v)){
+      const alt = v.replace(/[^A-Za-z0-9_]+/g, '');
+      if(alt.length >= 3 && t === srTok){ const d2 = await rb('users', `/v1/users/search?keyword=${encodeURIComponent(alt)}&limit=25`).catch(() => null); for(const u of (d2 && d2.data) || []) if(!items.some(x => x.id === u.id)) items.push(u); }
+    }
+  }catch{ err = true; }
+  if(t !== srTok) return;
+  SR = {q:v, items, loading:false, err: err && !items.length};
+  const inp = src === 'hero' ? $('#hq') : sq;
+  if(inp.value.trim() !== v) return;
+  renderSearch(src);
+  fillHeads($(src === 'hero' ? '#hdrop' : '#sdrop'), srPick(items, v));
 }
 function fillHeads(scope, users){
   const ids = users.map(u => u.id).filter(Boolean);

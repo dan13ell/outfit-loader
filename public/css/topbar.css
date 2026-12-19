@@ -37,3 +37,15 @@
 .av-ic{background:var(--prim-soft);color:var(--primary)}
 .vb{width:18px;height:18px;flex:none}
 @media(max-width:760px){.logo span:not(.lm){display:none}.logo{padding:4px}.top{gap:6px;padding:0 6px 0 8px;height:60px}.sdrop{position:fixed;left:8px;right:8px;top:76px}}
+
+/* search by: All / Username / Display name */
+.sdrop .smodes{display:flex;gap:4px;margin:2px 8px 6px;padding:3px;border-radius:12px;background:var(--chip)}
+.sdrop .smodes .smode{flex:1;display:block;text-align:center;padding:0 6px;height:30px;border:0;border-radius:9px;background:none;color:var(--sec);font:600 12.5px inherit;font-family:inherit;cursor:pointer;transition:background .2s,color .2s,box-shadow .2s}
+.sdrop .smodes .smode:hover{color:var(--text)}
+.sdrop .smodes .smode.on{background:var(--side);color:var(--text);box-shadow:0 2px 8px -3px rgba(0,0,0,.4)}
+.sdrop mark{background:color-mix(in srgb,var(--primary) 26%,transparent);color:inherit;border-radius:4px;padding:0 1px}
+/* the big search on the home page gets the same list */
+.hdrop{top:calc(100% + 8px);text-align:left;z-index:20}
+@media(max-width:760px){.hdrop{position:absolute;left:0;right:0;top:calc(100% + 8px)}}
+.hdrop{max-height:min(52vh,420px)}
+.hsearch{z-index:6}.hsearch:focus-within{z-index:12}

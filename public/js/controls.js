@@ -7,7 +7,10 @@ $('#hForm').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('#hq').value.trim();
   if(!v){ $('#hq').focus(); return; }
-  $('#hq').value = ''; $('#hq').blur();
+  // searching by display name, Enter opens the closest match
+  const first = SMODE === 'dn' && $('#hdrop .ci');
+  $('#hq').value = ''; $('#hq').blur(); $('#hdrop').classList.remove('on');
+  if(first){ openUser(first.dataset.open); return; }
   // a style word ("meme", "emo") shows looks in that style; "@meme" still opens the player
   openUser(v);
 });
@@ -62,7 +65,7 @@ $('#iNext').addEventListener('click', () => navOutfit(1));
 /* ================= search box events ================= */
 sq.addEventListener('focus', () => { $('#top').classList.add('sf'); openDrop(); });
 sq.addEventListener('blur', () => setTimeout(() => { if(!dropOpen() && !sq.value) $('#top').classList.remove('sf'); }, 150));
-sq.addEventListener('input', () => { $('#top').classList.add('sf'); $('#sclear').classList.toggle('on', !!sq.value); renderSearch(); if(!dropOpen()) $('#sdrop').classList.add('on'); });
+sq.addEventListener('input', () => { $('#top').classList.add('sf'); $('#sclear').classList.toggle('on', !!sq.value); renderSearch('top'); if(!dropOpen()) $('#sdrop').classList.add('on'); });
 sq.addEventListener('keydown', e => {
   const items = [...$('#sdrop').querySelectorAll('.ci')];
   if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
@@ -73,9 +76,10 @@ sq.addEventListener('keydown', e => {
     items[kbI].scrollIntoView({block:'nearest'});
   } else if(e.key === 'Enter'){
     e.preventDefault();
-    const it = items[kbI];
+    // searching by display name, Enter opens the closest match
+    const it = items[kbI] || (SMODE === 'dn' ? items[0] : null);
     const v = it ? it.dataset.open : sq.value.trim();
-    if(v) openUser(v);
+    if(v){ closeDrop(); openUser(v); }
   } else if(e.key === 'Escape'){ e.stopPropagation(); closeDrop(); sq.blur(); }
 });
 $('#sclear').addEventListener('click', e => { e.preventDefault(); sq.value = ''; $('#sclear').classList.remove('on'); renderSearch(); sq.focus(); });
@@ -220,3 +224,28 @@ document.addEventListener('keydown', e => {
   if(S.panel === 'outfit' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')){ e.preventDefault(); navOutfit(e.key === 'ArrowRight' ? 1 : -1); return; }
   if(e.key === 'Enter' && document.activeElement.matches('.msg[data-id]')) openOutfit(document.activeElement.dataset.id);
 });
+
+/* ================= the big search: the same list as the top one ================= */
+{
+  const hq = $('#hq'), hd = $('#hdrop');
+  hq.addEventListener('input', () => { renderSearch('hero'); hd.classList.toggle('on', !!hq.value.trim()); });
+  hq.addEventListener('focus', () => { if(hq.value.trim()){ renderSearch('hero'); hd.classList.add('on'); } });
+  hq.addEventListener('blur', () => setTimeout(() => { if(document.activeElement !== hq) hd.classList.remove('on'); }, 180));
+  hq.addEventListener('keydown', e => { if(e.key === 'Escape'){ hd.classList.remove('on'); hq.blur(); } });
+  hd.addEventListener('mousedown', e => e.preventDefault());
+  hd.addEventListener('click', e => { if(e.target.closest('[data-open]')){ hd.classList.remove('on'); hq.value = ''; hq.blur(); } });
+}
+// the mode buttons keep the box focused and redraw its list
+document.addEventListener('mousedown', e => { if(e.target.closest && e.target.closest('[data-smode]')) e.preventDefault(); }, true);
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-smode]');
+  if(!b) return;
+  e.stopPropagation(); e.preventDefault();
+  SMODE = b.dataset.smode; store.set('smode', SMODE);
+  const src = b.dataset.src;
+  renderSearch(src);
+  const inp = src === 'hero' ? $('#hq') : sq;
+  if(SR.items.length) fillHeads($(src === 'hero' ? '#hdrop' : '#sdrop'), srPick(SR.items, inp.value.trim()));
+  inp.placeholder = src === 'hero' ? (SMODE === 'dn' ? 'Search a display name' : SMODE === 'user' ? 'Search a username' : 'Search a username or display name') : inp.placeholder;
+  inp.focus();
+}, true);

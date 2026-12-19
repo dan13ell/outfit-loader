@@ -61,7 +61,7 @@ html.calm .tbar,html.calm .fxh,html.calm .fxfly,html.calm .fxrain,html.calm .fxs
 html.calm .pfeed .post::before,html.calm .pfeed .post::after,html.calm #feed .msg::before,html.calm #feed .msg::after{display:none}
 html.calm .schip{animation:none}
 .schips{flex-wrap:nowrap}
-.hero{overflow:clip}
+.hero{overflow-x:clip;overflow-y:visible}
 @media(max-width:640px){.slab{display:none}.styles{margin:0 -4px 8px}}
 
 /* ================= logo: a hanger whose hook is a loading spinner, with a shirt on it ================= */
