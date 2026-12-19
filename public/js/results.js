@@ -35,7 +35,7 @@ async function loadResults(){
   RES.busy = true;
   const tok = RES.tok, q = RES.q;
   let got = null;
-  try{ got = await rb('users', searchUrl(q, RES.cursor)); }catch{}
+  try{ got = await rb('users', searchUrl(q, RES.cursor), RES.cursor ? {low:true} : {}); }catch{}
   if(tok !== RES.tok){ RES.busy = false; return; }
   // a name with spaces or symbols: the same words written together are searched as well
   if(!RES.alt && /[^A-Za-z0-9_]/.test(q)){
