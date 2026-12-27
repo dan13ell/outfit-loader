@@ -142,7 +142,9 @@ export class Hub extends DurableObject {
         }
         this.kv('v3', 1);
       }
-      if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + 3000);
+      // switched off (PAUSED = "1"): the feed stops filling; it starts again on the first visit after switching on
+      if (env.PAUSED === '1') await ctx.storage.deleteAlarm();
+      else if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + 3000);
     });
   }
   // a salted hash of a visitor's address, so the address itself is never stored
@@ -172,6 +174,7 @@ export class Hub extends DurableObject {
 
   // the feed fills itself all the time, as fast as Roblox lets it (the pace adapts to Roblox's 429 answers)
   async alarm() {
+    if (this.env && this.env.PAUSED === '1') return;   // switched off: no new alarm, so the refill loop stops
     let next = REFILL_EVERY;
     try { const r = await this.refill(); next = r && r.slow ? 30000 : 4000; }
     finally { await this.ctx.storage.setAlarm(Date.now() + next); }

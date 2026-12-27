@@ -6,8 +6,12 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/r/*", "/api/*"]
+    // the Worker answers pages too (so it can show the "paused" page); CSS, JS and the icon stay plain files
+    "run_worker_first": ["/*", "!/css/*", "!/js/*", "!/favicon.svg"]
   },
+  // ON/OFF SWITCH: "1" = the site is switched off (a short "paused" page, no Roblox calls, the feed stops
+  // filling, nothing is written). "0" = the site runs normally. All data stays in the database either way.
+  "vars": { "PAUSED": "1" },
   // the Explore feed and likes live in one Durable Object with its own SQLite database
   "durable_objects": {
     "bindings": [{ "name": "HUB", "class_name": "Hub" }]

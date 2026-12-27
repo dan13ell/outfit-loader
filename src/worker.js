@@ -60,10 +60,23 @@ async function roblox(request, url, ctx) {
   return reply(body, r.status, null, r.ok ? {'Cache-Control': `public, max-age=${keep}`} : {});
 }
 
+// shown on every page while the site is switched off (PAUSED = "1" in wrangler.jsonc)
+const PAUSED_PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outfit Loader is paused</title><link rel="icon" href="/favicon.svg"><meta name="robots" content="noindex">
+<style>html{color-scheme:dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0b0d;color:#e8eaef;font:500 16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+.c{max-width:420px;padding:36px 28px;border-radius:22px;background:#131519;border:1px solid #23262d}h1{margin:0 0 8px;font-size:24px;letter-spacing:-.02em}p{margin:0;color:#8b919e}
+.m{width:52px;height:52px;margin:0 auto 18px;border-radius:15px;background:#4f8cff;display:grid;place-items:center;transform:rotate(-8deg)}.m i{width:16px;height:16px;border-radius:50%;background:#fff}</style></head>
+<body><div class="c"><div class="m"><i></i></div><h1>Outfit Loader is taking a break</h1><p>The site is switched off for now. Check back later.</p></div></body></html>`;
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: cors});
+    // switched off: answer without waking the Hub or calling Roblox
+    if (env.PAUSED === '1') {
+      if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/r/')) return reply(JSON.stringify({paused: true, error: 'Outfit Loader is paused'}), 503, null, {'Retry-After': '86400'});
+      return new Response(PAUSED_PAGE, {status: 503, headers: {'Content-Type': 'text/html; charset=utf-8', 'Retry-After': '86400', 'Cache-Control': 'no-store'}});
+    }
     if (url.pathname.startsWith('/api/')) {
       const hub = env.HUB.get(env.HUB.idFromName('main'));
       try { return await hub.fetch(request); }
