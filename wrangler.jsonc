@@ -11,7 +11,7 @@
   },
   // ON/OFF SWITCH: "1" = the site is switched off (a short "paused" page, no Roblox calls, the feed stops
   // filling, nothing is written). "0" = the site runs normally. All data stays in the database either way.
-  "vars": { "PAUSED": "0" },
+  "vars": { "PAUSED": "1" },
   // the Explore feed and likes live in one Durable Object with its own SQLite database
   "durable_objects": {
     "bindings": [{ "name": "HUB", "class_name": "Hub" }]
